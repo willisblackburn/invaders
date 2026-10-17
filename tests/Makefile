@@ -1,0 +1,55 @@
+# SPDX-License-Identifier: MIT
+# Makefile for VC83 Space Invaders Unit Tests (sim65)
+# Follows vc83basic testing strategy
+
+CPU ?= 65c02
+SIM65 ?= sim65
+CL65 ?= cl65
+
+TEST_TARGET = sim6502
+CFG_FILE = sim6502.cfg
+
+SRC_DIR = ../src
+BUILD_TESTS_DIR = ../build/tests
+
+CFLAGS = --cpu $(CPU) -t $(TEST_TARGET) -C $(CFG_FILE) -I .
+ASMFLAGS = --cpu $(CPU) -t $(TEST_TARGET) -C $(CFG_FILE) --asm-include-dir $(SRC_DIR) --asm-include-dir .
+
+TESTS = invaders_engine_test \
+        collisions_test \
+        shields_test \
+        scoring_test \
+        sound_test \
+        highscore_test \
+        m4_adversarial_test \
+        m4_stress_test \
+        m7_adversarial_test \
+        m7_challenger_2_test
+
+TEST_BINS = $(addprefix $(BUILD_TESTS_DIR)/, $(TESTS))
+
+.PHONY: all test clean
+
+all: $(TEST_BINS)
+
+test: $(addprefix run_, $(TESTS))
+
+run_%: $(BUILD_TESTS_DIR)/%
+	@echo "--- Running test: $< ---"
+	$(SIM65) --cpu $(CPU) $<
+	@echo "--- Test $< PASSED ---"
+
+$(BUILD_TESTS_DIR)/%: $(BUILD_TESTS_DIR)/%.o $(BUILD_TESTS_DIR)/invaders_tests.o
+	@mkdir -p $(@D)
+	$(CL65) --cpu $(CPU) -t $(TEST_TARGET) -C $(CFG_FILE) -o $@ $^
+
+$(BUILD_TESTS_DIR)/%.o: %.c test.h
+	@mkdir -p $(@D)
+	$(CL65) -c $(CFLAGS) -o $@ $<
+
+$(BUILD_TESTS_DIR)/invaders_tests.o: invaders_tests.s c_wrappers.s $(wildcard $(SRC_DIR)/*.s) $(wildcard $(SRC_DIR)/*.inc)
+	@mkdir -p $(@D)
+	$(CL65) -c $(ASMFLAGS) -o $@ $<
+
+clean:
+	rm -rf $(BUILD_TESTS_DIR)

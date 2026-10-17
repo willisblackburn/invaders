@@ -1,0 +1,41 @@
+--- a/src/title.s
++++ b/src/title.s
+@@ -818,7 +818,7 @@
+ ; Inputs: A = start row (0..24), X = end row (0..24)
+ ; ==============================================================================
+ clear_l0_rows:
+-        pha                             ; Save start row
++        sta     scratch_byte            ; Save start_row
+         sta     MUL_A
+         stz     MUL_A+1
+         lda     #40
+@@ -836,13 +836,11 @@
+         stz     DST_STEP+1
+ 
+         ; Count = (end_row - start_row + 1) * 40
+-        txa
++        txa                             ; A = end_row
+         sec
+-        pla                             ; start row
+-        sbc     #0                      ; A = end_row - start_row + 1
+-        tax                             ; X = number of rows
+-
+-        stx     MUL_A
++        sbc     scratch_byte            ; A = end_row - start_row
++        inc                             ; A = end_row - start_row + 1
++        sta     MUL_A
+         stz     MUL_A+1
+         lda     #40
+         sta     MUL_B
+@@ -855,9 +853,9 @@
+         lda     MUL_RESULT+1
+         sta     tmp1+1
+ 
+-        lda     #TILE_SPACE
++        ldx     #TILE_SPACE             ; X = $20 (Preserved across loop iterations!)
+ @clear_loop:
+-        sta     DST_DATA_INC
++        stx     DST_DATA_INC            ; Write TILE_SPACE to VRAM via Bus Accelerator
+         lda     tmp1
+         bne     :+
+         dec     tmp1+1

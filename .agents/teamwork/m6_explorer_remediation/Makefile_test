@@ -1,0 +1,23 @@
+# Test Makefile verifying the fix for GNU make
+TESTS = invaders_engine_test collisions_test shields_test scoring_test highscore_test sound_test
+BUILD_TESTS_DIR = build/tests
+SIM65 = sim65
+CPU = 65c02
+
+RUN_TESTS = $(addprefix run_, $(TESTS))
+TEST_BINS = $(addprefix $(BUILD_TESTS_DIR)/, $(TESTS))
+
+.PHONY: all test clean $(RUN_TESTS)
+
+all: $(TEST_BINS)
+
+test: $(RUN_TESTS)
+
+define TEST_RULE
+run_$(1): $$(BUILD_TESTS_DIR)/$(1)
+	@echo "--- Running test: $$< ---"
+	$$(SIM65) --cpu $$(CPU) $$<
+	@echo "--- Test $$< PASSED ---"
+endef
+
+$(foreach t,$(TESTS),$(eval $(call TEST_RULE,$(t))))

@@ -1,0 +1,146 @@
+--- a/tests/invaders_engine_test.c
++++ b/tests/invaders_engine_test.c
+@@ -13,7 +13,7 @@
+     invader_origin_y = 30;
+     invader_dir = 0;
+     invader_edge_hit = 0;
+-    invader_cursor = 0;
++    invader_cursor = INVADERS_TOTAL - 1; /* 54: reverse order */
+     invader_anim_frame = 0;
+ }
+ 
+@@ -24,7 +24,7 @@
+     setup_test_formation();
+ 
+     TEST_ASSERT_EQ(invaders_alive_cnt, 55);
+-    TEST_ASSERT_EQ(invader_cursor, 0);
++    TEST_ASSERT_EQ(invader_cursor, 54);
+     TEST_ASSERT_EQ(invader_dir, 0);
+     TEST_ASSERT_EQ(invader_edge_hit, 0);
+     TEST_ASSERT_EQ(invader_anim_frame, 0);
+@@ -70,8 +70,8 @@
+ 
+     invaders_step_one();
+ 
+-    /* Cursor should have advanced or processed index 0 and advanced */
+-    TEST_ASSERT_GE(invader_cursor, 1);
++    /* In reverse order, stepping invader 54 decrements cursor to 53 */
++    TEST_ASSERT_EQ(invader_cursor, 53);
+     /* Animation frame does NOT toggle on a single step; only once per fleet pass on wrap */
+     TEST_ASSERT_EQ(invader_anim_frame, initial_frame);
+ }
+@@ -81,16 +81,16 @@
+ 
+     setup_test_formation();
+ 
+-    /* Kill invaders 0, 1, 2 */
+-    invaders_kill(0);
+-    invaders_kill(1);
+-    invaders_kill(2);
+-
+-    invader_cursor = 0;
+-    invaders_step_one();
+-
+-    /* Stepping cursor should have skipped 0, 1, 2 and processed invader 3 */
+-    TEST_ASSERT_GE(invader_cursor, 3);
++    /* Kill invaders 54, 53, 52 (first 3 in reverse order) */
++    invaders_kill(54);
++    invaders_kill(53);
++    invaders_kill(52);
++
++    invader_cursor = 54;
++    invaders_step_one();
++
++    /* Stepping cursor skips 54, 53, 52 and processes 51, decrementing cursor to 50 */
++    TEST_ASSERT_EQ(invader_cursor, 50);
+ }
+ 
+ static void test_invaders_edge_hit_and_reversal(void) {
+@@ -103,7 +103,7 @@
+     /* Simulate edge touched */
+     invader_edge_hit = 1;
+     invader_dir = 0;        /* Moving right */
+-    invader_cursor = 54;    /* At the end of the formation */
++    invader_cursor = 0;     /* At the end of the reverse formation pass (Row 0) */
+ 
+     invaders_step_one();
+ 
+@@ -118,11 +118,12 @@
+     TEST_ASSERT_EQ(invader_edge_hit, 0);
+     TEST_ASSERT_EQ(invader_drop_request, 1);
+     TEST_ASSERT_EQ(invader_anim_frame, 1);
++    TEST_ASSERT_EQ(invader_cursor, 54);
+ }
+ 
+ static void test_invaders_rippling_drop_pass(void) {
+     int i;
+-    unsigned int orig_y0, orig_y1;
++    unsigned int orig_y54, orig_y53;
+     PRINT_TEST_NAME();
+ 
+     setup_test_formation();
+@@ -131,39 +132,41 @@
+         invader_pos_y[i] = 40 + (i / 11) * 16;
+     }
+ 
+-    orig_y0 = invader_pos_y[0];
+-    orig_y1 = invader_pos_y[1];
+-
+-    /* Trigger edge reversal and drop request */
++    orig_y54 = invader_pos_y[54];
++    orig_y53 = invader_pos_y[53];
++
++    /* Trigger edge reversal and drop request by stepping final invader 0 */
+     invader_edge_hit = 1;
+     invader_dir = 0;
+-    invader_cursor = 54;
++    invader_cursor = 0;
+     invaders_step_one();
+ 
+     TEST_ASSERT_EQ(invader_drop_request, 1);
+-    TEST_ASSERT_EQ(invader_cursor, 0);
+-
+-    /* Step Invader 0: must drop by 8px, while Invader 1 must NOT drop yet */
+-    invaders_step_one();
+-    TEST_ASSERT_EQ(invader_pos_y[0], orig_y0 + INVADER_DROP_PX);
+-    TEST_ASSERT_EQ(invader_pos_y[1], orig_y1);
+-
+-    /* Step Invader 1: now Invader 1 drops by 8px */
+-    invaders_step_one();
+-    TEST_ASSERT_EQ(invader_pos_y[1], orig_y1 + INVADER_DROP_PX);
+-
+-    /* Step remaining invaders 2..54 through the drop pass */
+-    for (i = 2; i < 55; ++i) {
++    TEST_ASSERT_EQ(invader_cursor, 54);
++
++    /* Step Invader 54 (Row 4 bottom): must drop by 8px, while Invader 53 must NOT drop yet */
++    invaders_step_one();
++    TEST_ASSERT_EQ(invader_pos_y[54], orig_y54 + INVADER_DROP_PX);
++    TEST_ASSERT_EQ(invader_pos_y[53], orig_y53);
++    TEST_ASSERT_EQ(invader_cursor, 53);
++
++    /* Step Invader 53: now Invader 53 drops by 8px */
++    invaders_step_one();
++    TEST_ASSERT_EQ(invader_pos_y[53], orig_y53 + INVADER_DROP_PX);
++    TEST_ASSERT_EQ(invader_cursor, 52);
++
++    /* Step remaining invaders 52 down to 0 through the drop pass */
++    for (i = 52; i >= 0; --i) {
+         invaders_step_one();
+     }
+ 
+-    /* Pass complete: cursor wrapped, drop_request reset to 0 */
+-    TEST_ASSERT_EQ(invader_cursor, 0);
++    /* Pass complete: cursor wrapped to 54, drop_request reset to 0 */
++    TEST_ASSERT_EQ(invader_cursor, 54);
+     TEST_ASSERT_EQ(invader_drop_request, 0);
+ 
+-    /* On subsequent pass, stepping invader 0 advances X but does NOT drop Y again */
+-    invaders_step_one();
+-    TEST_ASSERT_EQ(invader_pos_y[0], orig_y0 + INVADER_DROP_PX);
++    /* On subsequent pass, stepping invader 54 advances X but does NOT drop Y again */
++    invaders_step_one();
++    TEST_ASSERT_EQ(invader_pos_y[54], orig_y54 + INVADER_DROP_PX);
+ }
+ 
+ static void test_invaders_check_low(void) {

@@ -1,0 +1,205 @@
+Modules list:
+-------------
+invaders.o:
+    CODE              Offs=000000  Size=002816  Align=00001  Fill=0000
+    RODATA            Offs=000000  Size=00018F  Align=00001  Fill=0000
+    BSS               Offs=000000  Size=000113  Align=00001  Fill=0000
+    DATA              Offs=000000  Size=000000  Align=00001  Fill=0000
+    ZEROPAGE          Offs=000000  Size=0000EC  Align=00001  Fill=0000
+    NULL              Offs=000000  Size=000000  Align=00001  Fill=0000
+
+
+Segment list:
+-------------
+Name                   Start     End    Size  Align
+----------------------------------------------------
+NULL                  000000  000000  000000  00001
+ZEROPAGE              000000  0000EB  0000EC  00001
+CODE                  000800  003015  002816  00001
+RODATA                003016  0031A4  00018F  00001
+BSS                   0031A5  0032B7  000113  00001
+DATA                  0031A5  0031A5  000000  00001
+
+
+Exports list by name:
+---------------------
+__BSS_LOAD__              0031A5  LA    __BSS_RUN__               0031A5  LA    
+__BSS_SIZE__              000113  EA    __CODE_LOAD__             000800  LA    
+__CODE_RUN__              000800  LA    __CODE_SIZE__             002816  EA    
+__DATA_LOAD__             0031A5  LA    __DATA_RUN__              0031A5  LA    
+__DATA_SIZE__             000000  EA    __HIMEM__                 00A000  EA    
+__RODATA_LOAD__           003016  LA    __RODATA_RUN__            003016  LA    
+__RODATA_SIZE__           00018F  EA    _dec_buffer               0032B0  EA    
+_game_start_playing       002FDB  EA    _player_initials          0032AC  EA    
+bin_to_dec_5              00279F  LA    blit_invader              0017C9  LA    
+clear_l0_rows             002CF0  LA    collision_invader_missiles_vs_player 00259B  LA    
+collision_invader_missiles_vs_shields 002556  LA    collision_missile_vs_missile 0025FA  LA    
+collision_player_missile_vs_invaders 002447  LA    collision_player_missile_vs_shields 002527  LA    
+collision_player_missile_vs_ufo 0024AE  LA    collisions_check_all      002434  LA    
+dec_buffer                0032B0  LA    draw_char_l0              002E07  LA    
+draw_string_l0            001688  LA    game_boot                 002ECE  LA    
+game_main_loop            002EE2  LA    game_next_wave            002FF3  LA    
+game_over_init            002C96  LA    game_over_update          002CC8  LA    
+game_start_new            002FB1  LA    game_start_playing        002FDB  LA    
+graphics_clear_layer2     001875  LA    graphics_init             001371  LA    
+graphics_update_starfield 001752  LA    highscore_check           002710  LA    
+highscore_init            002670  LA    highscore_insert          002737  LA    
+highscore_load            00269A  LA    highscore_save            0026DE  LA    
+hud_redraw_gameplay       002D3E  LA    hud_update_lives          002DC1  LA    
+initials_screen_init      002A30  LA    initials_screen_update    002AB1  LA    
+invader_missile_remove    002156  LA    invaders_check_low        001F08  LA    
+invaders_init             001E1D  LA    invaders_kill             001F4E  LA    
+invaders_step_one         001E40  LA    key_debounce              0000EA  LZ    
+missiles_init             00203B  LA    missiles_update           002086  LA    
+player_init               001F8C  LA    player_initials           0032AC  LA    
+player_kill               002020  LA    player_missile_fire       00204D  LA    
+player_missile_remove     002150  LA    player_move_left          001FDE  LA    
+player_move_right         001FFC  LA    player_read_controls      001FA2  LA    
+ptr1                      000080  LZ    sfx_play_invader_explosion 001C42  LA    
+sfx_play_invader_hit      001C42  EA    sfx_play_laser            001BD6  LA    
+sfx_play_march            001BB4  LA    sfx_play_player_hit       001C66  EA    
+sfx_play_tank_explosion   001C66  LA    sfx_play_ufo_start        001BF6  EA    
+sfx_play_ufo_stop         001C2B  EA    sfx_start_ufo             001BF6  LA    
+sfx_stop_ufo              001C2B  LA    shield_erode_low_invaders 0023C7  LA    
+sound_init                001A13  LA    sound_tick                001B08  LA    
+title_screen_init         0027C6  LA    title_screen_update       0029AD  LA    
+ufo_init                  002E24  LA    ufo_update                002E41  LA    
+update_missile_sprites    001922  LA    update_player_sprite      001896  LA    
+update_ufo_sprite         0018DC  LA    
+
+
+Exports list by value:
+----------------------
+__DATA_SIZE__             000000  EA    ptr1                      000080  LZ    
+key_debounce              0000EA  LZ    __BSS_SIZE__              000113  EA    
+__RODATA_SIZE__           00018F  EA    __CODE_RUN__              000800  LA    
+__CODE_LOAD__             000800  LA    graphics_init             001371  LA    
+draw_string_l0            001688  LA    graphics_update_starfield 001752  LA    
+blit_invader              0017C9  LA    graphics_clear_layer2     001875  LA    
+update_player_sprite      001896  LA    update_ufo_sprite         0018DC  LA    
+update_missile_sprites    001922  LA    sound_init                001A13  LA    
+sound_tick                001B08  LA    sfx_play_march            001BB4  LA    
+sfx_play_laser            001BD6  LA    sfx_play_ufo_start        001BF6  EA    
+sfx_start_ufo             001BF6  LA    sfx_play_ufo_stop         001C2B  EA    
+sfx_stop_ufo              001C2B  LA    sfx_play_invader_explosion 001C42  LA    
+sfx_play_invader_hit      001C42  EA    sfx_play_player_hit       001C66  EA    
+sfx_play_tank_explosion   001C66  LA    invaders_init             001E1D  LA    
+invaders_step_one         001E40  LA    invaders_check_low        001F08  LA    
+invaders_kill             001F4E  LA    player_init               001F8C  LA    
+player_read_controls      001FA2  LA    player_move_left          001FDE  LA    
+player_move_right         001FFC  LA    player_kill               002020  LA    
+missiles_init             00203B  LA    player_missile_fire       00204D  LA    
+missiles_update           002086  LA    player_missile_remove     002150  LA    
+invader_missile_remove    002156  LA    shield_erode_low_invaders 0023C7  LA    
+collisions_check_all      002434  LA    collision_player_missile_vs_invaders 002447  LA    
+collision_player_missile_vs_ufo 0024AE  LA    collision_player_missile_vs_shields 002527  LA    
+collision_invader_missiles_vs_shields 002556  LA    collision_invader_missiles_vs_player 00259B  LA    
+collision_missile_vs_missile 0025FA  LA    highscore_init            002670  LA    
+highscore_load            00269A  LA    highscore_save            0026DE  LA    
+highscore_check           002710  LA    highscore_insert          002737  LA    
+bin_to_dec_5              00279F  LA    title_screen_init         0027C6  LA    
+__CODE_SIZE__             002816  EA    title_screen_update       0029AD  LA    
+initials_screen_init      002A30  LA    initials_screen_update    002AB1  LA    
+game_over_init            002C96  LA    game_over_update          002CC8  LA    
+clear_l0_rows             002CF0  LA    hud_redraw_gameplay       002D3E  LA    
+hud_update_lives          002DC1  LA    draw_char_l0              002E07  LA    
+ufo_init                  002E24  LA    ufo_update                002E41  LA    
+game_boot                 002ECE  LA    game_main_loop            002EE2  LA    
+game_start_new            002FB1  LA    _game_start_playing       002FDB  EA    
+game_start_playing        002FDB  LA    game_next_wave            002FF3  LA    
+__RODATA_RUN__            003016  LA    __RODATA_LOAD__           003016  LA    
+__BSS_RUN__               0031A5  LA    __BSS_LOAD__              0031A5  LA    
+__DATA_RUN__              0031A5  LA    __DATA_LOAD__             0031A5  LA    
+_player_initials          0032AC  EA    player_initials           0032AC  LA    
+_dec_buffer               0032B0  EA    dec_buffer                0032B0  LA    
+__HIMEM__                 00A000  EA    
+
+
+Imports list:
+-------------
+__BSS_LOAD__ ([linker generated]):
+__BSS_RUN__ ([linker generated]):
+__BSS_SIZE__ ([linker generated]):
+__CODE_LOAD__ ([linker generated]):
+__CODE_RUN__ ([linker generated]):
+__CODE_SIZE__ ([linker generated]):
+__DATA_LOAD__ ([linker generated]):
+__DATA_RUN__ ([linker generated]):
+__DATA_SIZE__ ([linker generated]):
+__HIMEM__ ([linker generated]):
+__RODATA_LOAD__ ([linker generated]):
+__RODATA_RUN__ ([linker generated]):
+__RODATA_SIZE__ ([linker generated]):
+_dec_buffer (invaders.o):
+_game_start_playing (invaders.o):
+_player_initials (invaders.o):
+bin_to_dec_5 (invaders.o):
+blit_invader (invaders.o):
+clear_l0_rows (invaders.o):
+collision_invader_missiles_vs_player (invaders.o):
+collision_invader_missiles_vs_shields (invaders.o):
+collision_missile_vs_missile (invaders.o):
+collision_player_missile_vs_invaders (invaders.o):
+collision_player_missile_vs_shields (invaders.o):
+collision_player_missile_vs_ufo (invaders.o):
+collisions_check_all (invaders.o):
+dec_buffer (invaders.o):
+draw_char_l0 (invaders.o):
+draw_string_l0 (invaders.o):
+game_boot (invaders.o):
+game_main_loop (invaders.o):
+game_next_wave (invaders.o):
+game_over_init (invaders.o):
+game_over_update (invaders.o):
+game_start_new (invaders.o):
+game_start_playing (invaders.o):
+graphics_clear_layer2 (invaders.o):
+graphics_init (invaders.o):
+graphics_update_starfield (invaders.o):
+highscore_check (invaders.o):
+highscore_init (invaders.o):
+highscore_insert (invaders.o):
+highscore_load (invaders.o):
+highscore_save (invaders.o):
+hud_redraw_gameplay (invaders.o):
+hud_update_lives (invaders.o):
+initials_screen_init (invaders.o):
+initials_screen_update (invaders.o):
+invader_missile_remove (invaders.o):
+invaders_check_low (invaders.o):
+invaders_init (invaders.o):
+invaders_kill (invaders.o):
+invaders_step_one (invaders.o):
+key_debounce (invaders.o):
+missiles_init (invaders.o):
+missiles_update (invaders.o):
+player_init (invaders.o):
+player_initials (invaders.o):
+player_kill (invaders.o):
+player_missile_fire (invaders.o):
+player_missile_remove (invaders.o):
+player_move_left (invaders.o):
+player_move_right (invaders.o):
+player_read_controls (invaders.o):
+ptr1 (invaders.o):
+sfx_play_invader_explosion (invaders.o):
+sfx_play_invader_hit (invaders.o):
+sfx_play_laser (invaders.o):
+sfx_play_march (invaders.o):
+sfx_play_player_hit (invaders.o):
+sfx_play_tank_explosion (invaders.o):
+sfx_play_ufo_start (invaders.o):
+sfx_play_ufo_stop (invaders.o):
+sfx_start_ufo (invaders.o):
+sfx_stop_ufo (invaders.o):
+shield_erode_low_invaders (invaders.o):
+sound_init (invaders.o):
+sound_tick (invaders.o):
+title_screen_init (invaders.o):
+title_screen_update (invaders.o):
+ufo_init (invaders.o):
+ufo_update (invaders.o):
+update_missile_sprites (invaders.o):
+update_player_sprite (invaders.o):
+update_ufo_sprite (invaders.o):
+
