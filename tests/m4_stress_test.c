@@ -318,15 +318,15 @@ static void test_low_alien_bunker_erosion(void) {
     }
     TEST_ASSERT_GT(solid_count_before, 100);
 
-    /* Kill all invaders except invader 44 (Row 4, Col 0, over Bunker 0 at X=36, Y=152) */
+    /* Kill all invaders except invader 44 (Row 4, Col 0, over Bunker 0 at X=44, Y=152) */
     for (i = 0; i < 55; ++i) {
         if (i != 44) invaders_kill(i);
     }
-    invader_pos_x[44] = 36;
+    invader_pos_x[44] = 44;
     invader_pos_y[44] = 152; /* Row 8 of shield buffer: top of bunker */
 
-    /* Verify bunker 0 byte at Y=152 (0xA280 + 9) is non-zero before erosion */
-    TEST_ASSERT_NE(shield_vram[0x280 + 9], 0);
+    /* Verify bunker 0 byte at Y=152 (0xA280 + 11) is non-zero before erosion */
+    TEST_ASSERT_NE(shield_vram[0x280 + 11], 0);
 
     /* Call erosion routine */
     shield_erode_low_invaders();
@@ -339,10 +339,10 @@ static void test_low_alien_bunker_erosion(void) {
             solid_count_before, solid_count_after);
     TEST_ASSERT_LT(solid_count_after, solid_count_before);
 
-    /* Verify pixels under the invader (X=36..47, Y=152..159) were eroded */
-    TEST_ASSERT_EQ(shield_vram[0x280 + 9], 0);
-    TEST_ASSERT_EQ(shield_vram[0x280 + 10], 0);
+    /* Verify pixels under the invader (X=44..55, Y=152..159) were eroded */
     TEST_ASSERT_EQ(shield_vram[0x280 + 11], 0);
+    TEST_ASSERT_EQ(shield_vram[0x280 + 12], 0);
+    TEST_ASSERT_EQ(shield_vram[0x280 + 13], 0);
 }
 
 /* ==============================================================================

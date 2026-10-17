@@ -11,7 +11,7 @@ TOOLS_DIR = tools
 ASSETS_DIR = $(BUILD_DIR)/assets
 
 # Toolchain flags
-ASMFLAGS = --cpu $(CPU) --create-dep $(@:.o=.d) -I $(SRC_DIR)
+ASMFLAGS = --cpu $(CPU) --create-dep $(@:.o=.d) -I $(SRC_DIR) -I $(ASSETS_DIR)
 LDFLAGS = -vm -m $(BUILD_DIR)/invaders.map
 
 # Tools
@@ -38,14 +38,14 @@ disk: $(BUILD_DIR)/sd.img
 # -----------------------------------------------------------------------------
 # Asset Blobs (Generated Custom Artwork, Font, Sprites, Palettes)
 # -----------------------------------------------------------------------------
-$(ASSETS_DIR)/font.bin $(ASSETS_DIR)/tiles.bin $(ASSETS_DIR)/palettes.bin: $(TOOLS_DIR)/generate_assets.py
+$(ASSETS_DIR)/font.bin $(ASSETS_DIR)/tiles.bin $(ASSETS_DIR)/palettes.bin $(ASSETS_DIR)/invaders_bitmaps.inc: $(TOOLS_DIR)/generate_assets.py $(wildcard assets/*.png)
 	@mkdir -p $(ASSETS_DIR)
-	$(GEN_ASSETS) --outdir $(ASSETS_DIR)
+	$(GEN_ASSETS) --outdir $(ASSETS_DIR) --assets-dir assets
 
 # -----------------------------------------------------------------------------
 # Compilation & Linking
 # -----------------------------------------------------------------------------
-$(BUILD_DIR)/invaders.o: $(SRC_DIR)/invaders.s $(wildcard $(SRC_DIR)/*.s) $(wildcard $(SRC_DIR)/*.inc)
+$(BUILD_DIR)/invaders.o: $(SRC_DIR)/invaders.s $(wildcard $(SRC_DIR)/*.s) $(wildcard $(SRC_DIR)/*.inc) $(ASSETS_DIR)/invaders_bitmaps.inc
 	@mkdir -p $(@D)
 	ca65 $(ASMFLAGS) -o $@ $<
 

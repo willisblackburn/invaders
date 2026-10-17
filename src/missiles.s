@@ -202,7 +202,9 @@ missiles_update:
         lda     invader_pos_x, y
         adc     #5
         sta     im_x, x
-        stz     im_x+1, x
+        lda     invader_pos_x_hi, y
+        adc     #0
+        sta     im_x+1, x
 
         ; Y position: invader_pos_y[Y] + 8
         clc

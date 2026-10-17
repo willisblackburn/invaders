@@ -218,6 +218,7 @@ extern char dec_buffer[8];
 extern unsigned char hiscore_table[50];
 extern unsigned char invader_alive_grid[55];
 extern unsigned char invader_pos_x[55];
+extern unsigned char invader_pos_x_hi[55];
 extern unsigned char invader_pos_y[55];
 extern unsigned char crater_masks[32];
 

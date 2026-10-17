@@ -83,6 +83,7 @@
 .export _hiscore_table          = hiscore_table
 .export _invader_alive_grid     = invader_alive_grid
 .export _invader_pos_x          = invader_pos_x
+.export _invader_pos_x_hi       = invader_pos_x_hi
 .export _invader_pos_y          = invader_pos_y
 .export _crater_masks           = crater_masks
 .export _str_lives              = str_lives

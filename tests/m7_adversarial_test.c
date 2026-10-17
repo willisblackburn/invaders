@@ -79,29 +79,31 @@ static void test_one_invader_edge_bounces(void) {
     }
     TEST_ASSERT_EQ(invaders_alive_cnt, 1);
 
-    /* --- Right Edge Bounce (X >= 240) --- */
-    invader_pos_x[0] = 238;
+    /* --- Right Edge Bounce (X >= 292) --- */
+    invader_pos_x[0] = (290 & 0xFF);
+    invader_pos_x_hi[0] = (290 >> 8);
     invader_pos_y[0] = 50;
     invader_dir = 0; /* Moving right */
     invader_edge_hit = 0;
     invader_drop_request = 0;
 
-    /* Step 1: Reaches 240 -> edge hit latched */
+    /* Step 1: Reaches 292 -> edge hit latched */
     invaders_step_one();
-    TEST_ASSERT_EQ(invader_pos_x[0], 240);
+    TEST_ASSERT_EQ(invader_pos_x[0] | (invader_pos_x_hi[0] << 8), 292);
     /* For invader 0, wrapping happens immediately at end of pass */
     TEST_ASSERT_EQ(invader_dir, 1); /* Reversed to left! */
     TEST_ASSERT_EQ(invader_drop_request, 1);
 
-    /* Step 2: Next frame executes drop pass -> drops by 8px and steps left to 238 */
+    /* Step 2: Next frame executes drop pass -> drops by 8px and steps left to 290 */
     invaders_step_one();
     TEST_ASSERT_EQ(invader_pos_y[0], 58);
-    TEST_ASSERT_EQ(invader_pos_x[0], 238);
+    TEST_ASSERT_EQ(invader_pos_x[0] | (invader_pos_x_hi[0] << 8), 290);
     TEST_ASSERT_EQ(invader_dir, 1);
     TEST_ASSERT_EQ(invader_drop_request, 0); /* Cleared after pass */
 
     /* --- Left Edge Bounce (X < 17) --- */
     invader_pos_x[0] = 18;
+    invader_pos_x_hi[0] = 0;
     invader_edge_hit = 0;
     invader_drop_request = 0;
 
@@ -146,11 +148,11 @@ static void test_bunker_bitmap_edge_erosion(void) {
     volatile unsigned char *shield_vram = (volatile unsigned char *)0xA000;
     int b;
     /* Bunker X boundaries: 24 pixels each
-     * Bunker 0: 32..55
-     * Bunker 1: 104..127
-     * Bunker 2: 176..199
-     * Bunker 3: 248..271 */
-    unsigned int bunker_starts[4] = {32, 104, 176, 248};
+     * Bunker 0: 40..63
+     * Bunker 1: 112..135
+     * Bunker 2: 184..207
+     * Bunker 3: 256..279 */
+    unsigned int bunker_starts[4] = {40, 112, 184, 256};
 
     PRINT_TEST_NAME();
 

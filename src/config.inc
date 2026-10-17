@@ -76,7 +76,9 @@ SCORE_OCTOPUS       = 10        ; Bottom rows (Rows 3-4)
 
 ; Movement Boundaries (Logical X)
 TANK_MIN_X          = 16        ; Left edge stop
-TANK_MAX_X          = 288       ; Right edge stop
+TANK_MAX_X          = 288       ; Right edge stop (288 + 16 = 304)
+INVADER_MIN_X       = 16        ; Left edge stop (16..27, 16px from left border)
+INVADER_MAX_X       = 292       ; Right edge stop (292..303, 16px from right border)
 TANK_SPEED          = 2         ; Logical pixels per frame
 MISSILE_PLAYER_SPD  = 4         ; Pixels up per frame
 MISSILE_INV_SPD     = 2         ; Pixels down per frame

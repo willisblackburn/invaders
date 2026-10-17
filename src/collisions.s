@@ -41,22 +41,25 @@ collision_player_missile_vs_invaders:
         beq     @next_invader
 
         ; Horizontal check: (p_missile_x + 1 >= invader_pos_x) && (p_missile_x < invader_pos_x + 12)
-        lda     p_missile_x+1
-        bne     @next_invader           ; Missile X >= 256
-
-        ; Check p_missile_x < invader_pos_x + 12
-        lda     invader_pos_x, x
+        ; Equivalent to: 0 <= (p_missile_x + 1) - invader_pos_x < 13
         clc
-        adc     #12
-        cmp     p_missile_x
-        beq     @next_invader           ; if invader_pos_x + 12 <= p_missile_x, then miss!
-        bcc     @next_invader
-
-        ; Check p_missile_x + 1 >= invader_pos_x
         lda     p_missile_x
-        inc     A
-        cmp     invader_pos_x, x
-        bcc     @next_invader
+        adc     #1
+        sta     tmp1
+        lda     p_missile_x+1
+        adc     #0
+        sta     tmp1+1
+
+        sec
+        lda     tmp1
+        sbc     invader_pos_x, x
+        sta     tmp1
+        lda     tmp1+1
+        sbc     invader_pos_x_hi, x
+        bne     @next_invader
+        lda     tmp1
+        cmp     #13
+        bcs     @next_invader
 
         ; Vertical check: p_missile_y in [invader_pos_y, invader_pos_y + 8)
         lda     p_missile_y+1
@@ -100,8 +103,9 @@ collision_player_missile_vs_invaders:
         bcc     :+
         inc     player_score+1
 :
-        ; Check 1,500 bonus tank threshold
+        ; Check 1,500 bonus tank threshold and refresh HUD score immediately
         jsr     check_bonus_life
+        jsr     hud_update_score
         rts
 
 @next_invader:
@@ -187,6 +191,7 @@ collision_player_missile_vs_ufo:
         sta     ufo_score_timer
 
         jsr     check_bonus_life
+        jsr     hud_update_score
         jsr     sfx_play_invader_explosion
         jsr     update_ufo_sprite
 
@@ -439,5 +444,6 @@ check_bonus_life:
         inc     player_lives
         lda     #1
         sta     bonus_life_awarded
+        jsr     hud_update_lives
 @skip_bonus:
         rts

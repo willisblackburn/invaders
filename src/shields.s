@@ -24,7 +24,7 @@ shields_init:
         dex
         bne     @clear_page
 
-        ; 2. Populate 4 pristine bunkers at logical X=32, 104, 176, 248
+        ; 2. Populate 4 pristine bunkers centered at logical X=40, 112, 184, 256
         ; Bunker dimensions: 24 pixels (6 bytes) x 16 rows high, placed at vertical row 8
         ldx     #0                      ; Row counter (0..15)
 @row_loop:
@@ -58,34 +58,34 @@ shields_init:
         lda     (ptr2), y               ; Read template byte
         sta     scratch_byte
 
-        ; Bunker 0: byte column 8 + loop_cnt
+        ; Bunker 0: byte column 10 + loop_cnt (X = 40..63)
         clc
         lda     loop_cnt
-        adc     #8
+        adc     #10
         tay
         lda     scratch_byte
         sta     (ptr1), y
 
-        ; Bunker 1: byte column 26 + loop_cnt
+        ; Bunker 1: byte column 28 + loop_cnt (X = 112..135)
         clc
         lda     loop_cnt
-        adc     #26
+        adc     #28
         tay
         lda     scratch_byte
         sta     (ptr1), y
 
-        ; Bunker 2: byte column 44 + loop_cnt
+        ; Bunker 2: byte column 46 + loop_cnt (X = 184..207)
         clc
         lda     loop_cnt
-        adc     #44
+        adc     #46
         tay
         lda     scratch_byte
         sta     (ptr1), y
 
-        ; Bunker 3: byte column 62 + loop_cnt
+        ; Bunker 3: byte column 64 + loop_cnt (X = 256..279)
         clc
         lda     loop_cnt
-        adc     #62
+        adc     #64
         tay
         lda     scratch_byte
         sta     (ptr1), y
@@ -460,7 +460,8 @@ shield_erode_low_invaders:
         ldx     scratch_byte
         lda     invader_pos_x, x
         sta     tmp1
-        stz     tmp1+1
+        lda     invader_pos_x_hi, x
+        sta     tmp1+1
         ldy     #12                     ; 12 pixels wide
 @px_loop:
         phy

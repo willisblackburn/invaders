@@ -123,9 +123,10 @@ key_debounce:           .res 2      ; Input debounce timers
 hiscore_table:          .res 50     ; $0400-$0431
 
 ; Invader fleet 55-slot grid states
-invader_alive_grid:     .res 55     ; $0440-$0476 (1=alive, 0=dead)
-invader_pos_x:          .res 55     ; $0480-$04B6 (logical X per invader)
-invader_pos_y:          .res 55     ; $04C0-$04F6 (logical Y per invader)
+invader_alive_grid:     .res 55     ; 1=alive, 0=dead
+invader_pos_x:          .res 55     ; logical X low byte per invader
+invader_pos_x_hi:       .res 55     ; logical X high byte per invader
+invader_pos_y:          .res 55     ; logical Y per invader
 
 ; Shield crater erosion masks
 crater_masks:           .res 32     ; $0500-$051F

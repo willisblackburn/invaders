@@ -18,11 +18,12 @@ invaders_init:
         stz     invader_exp_timer
         stz     invader_exp_idx
 
-        ; Mark all 55 invaders alive in grid
+        ; Mark all 55 invaders alive in grid and clear X high byte
         ldx     #0
         lda     #1
 @grid_loop:
         sta     invader_alive_grid, x
+        stz     invader_pos_x_hi, x
         inx
         cpx     #INVADERS_TOTAL
         bne     @grid_loop
@@ -105,7 +106,7 @@ invaders_step_one:
         sta     invader_pos_y, x
 @no_drop:
 
-        ; 3. Step X position based on invader_dir
+        ; 3. Step 16-bit X position based on invader_dir
         lda     invader_dir
         bne     @move_left
 
@@ -114,8 +115,16 @@ invaders_step_one:
         lda     invader_pos_x, x
         adc     #INVADER_STEP_PX
         sta     invader_pos_x, x
-        cmp     #240
+        bcc     :+
+        inc     invader_pos_x_hi, x
+:       lda     invader_pos_x_hi, x
+        cmp     #>INVADER_MAX_X
         bcc     @move_done
+        bne     @hit_right
+        lda     invader_pos_x, x
+        cmp     #<INVADER_MAX_X
+        bcc     @move_done
+@hit_right:
         lda     #1
         sta     invader_edge_hit
         bra     @move_done
@@ -125,7 +134,12 @@ invaders_step_one:
         lda     invader_pos_x, x
         sbc     #INVADER_STEP_PX
         sta     invader_pos_x, x
-        cmp     #17
+        bcs     :+
+        dec     invader_pos_x_hi, x
+:       lda     invader_pos_x_hi, x
+        bne     @move_done
+        lda     invader_pos_x, x
+        cmp     #(INVADER_MIN_X + 1)
         bcs     @move_done
         lda     #1
         sta     invader_edge_hit

@@ -52,161 +52,34 @@ palette_0_data:
         .word   $7FFF               ; Color 15: Bright White Highlight
         .res    (256 - 16) * 2, 0
 
-; --- Palette 1: Layer 1 Shields 2bpp ($DA00) ---
+; --- Palette 1: Layer 1 Shields (0..3) & Layer 3 Starfield (16..31) ($DA00) ---
 palette_1_data:
         .word   $0000               ; Color 0: Transparent (Eroded crater background)
         .word   $01C0               ; Color 1: Dark Green Shadow
         .word   $03E0               ; Color 2: Classic Arcade Green
         .word   $3FE0               ; Color 3: Highlight Lime Green
-        .res    (256 - 4) * 2, 0
+        .res    12 * 2, 0           ; Colors 4..15 unused
+        ; Colors 16..31: Layer 3 Starfield (L_COLOR_SHIFT = 16)
+        .word   $0000               ; Color 16: Deep Space Black
+        .word   $5294               ; Color 17: Dim White Star
+        .word   $6B5A               ; Color 18: Medium White Star
+        .word   $7FFF               ; Color 19: Brilliant White Star
+        .word   $2A1C               ; Color 20: Dim Blue Star
+        .word   $3F1F               ; Color 21: Bright Cyan Star
+        .word   $49DF               ; Color 22: Blue-Violet Star
+        .word   $6308               ; Color 23: Dim Yellow Star
+        .word   $7FE8               ; Color 24: Golden Star
+        .word   $7EC6               ; Color 25: Amber Star
+        .word   $6108               ; Color 26: Dim Red Dwarf
+        .word   $7D8A               ; Color 27: Red Giant
+        .word   $7E06               ; Color 28: Orange Star
+        .word   $4118               ; Color 29: Dim Violet Star
+        .word   $699F               ; Color 30: Radiant Magenta Star
+        .word   $7FFC               ; Color 31: Diamond White Star
+        .res    (256 - 32) * 2, 0
 
-; --- Palette 2: Layer 2 Invaders & Hardware Sprites 4bpp ($DC00) ---
-palette_2_data:
-        .word   $0000               ; Color 0: Transparent
-        .word   $7FFF               ; Color 1: Pure White (Eyes, player laser, sparks)
-        .word   $7C00               ; Color 2: Arcade Red (Mystery UFO body, alien missiles)
-        .word   $03E0               ; Color 3: Arcade Green (Player Tank, Octopus body)
-        .word   $001F               ; Color 4: Arcade Blue (Alien missile trail)
-        .word   $7FE0               ; Color 5: Bright Yellow (Crab body, explosion sparks)
-        .word   $03FF               ; Color 6: Cyan (Player Tank cannon, Squid accent)
-        .word   $7C1F               ; Color 7: Magenta/Purple (Squid body, UFO trim)
-        .word   $7E00               ; Color 8: Bright Orange (Crab accents, UFO lights)
-        .word   $3EEF               ; Color 9: Steel Blue (Tank treads, Octopus eyes)
-        .word   $33E6               ; Color 10: Lime Green (Tank highlights, Octopus highlights)
-        .word   $7DCE               ; Color 11: Coral/Pink (Squid tentacles, explosion fire)
-        .word   $5294               ; Color 12: Mechanical Gray
-        .word   $6A5F               ; Color 13: Lavender (Squid details)
-        .word   $7F00               ; Color 14: Amber Gold (Explosion flash)
-        .word   $7FFF               ; Color 15: Intense White Highlight
-        .res    (256 - 16) * 2, 0
-
-; --- Palette 3: Layer 3 Starfield 4bpp ($DE00) ---
-palette_3_data:
-        .word   $0000               ; Color 0: Deep Space Black
-        .word   $5294               ; Color 1: Dim White Star
-        .word   $6B5A               ; Color 2: Medium White Star
-        .word   $7FFF               ; Color 3: Brilliant White Star
-        .word   $2A1C               ; Color 4: Dim Blue Star
-        .word   $3F1F               ; Color 5: Bright Cyan Star
-        .word   $49DF               ; Color 6: Blue-Violet Star
-        .word   $6308               ; Color 7: Dim Yellow Star
-        .word   $7FE8               ; Color 8: Golden Star
-        .word   $7EC6               ; Color 9: Amber Star
-        .word   $6108               ; Color 10: Dim Red Dwarf
-        .word   $7D8A               ; Color 11: Red Giant
-        .word   $7E06               ; Color 12: Orange Star
-        .word   $4118               ; Color 13: Dim Violet Star
-        .word   $699F               ; Color 14: Radiant Magenta Star
-        .word   $7FFC               ; Color 15: Diamond White Star
-        .res    (256 - 16) * 2, 0
-
-; ==============================================================================
-; 2. 4bpp Invader Bitmaps (12 Logical Pixels Wide x 8 Rows High = 48 Bytes)
-; ==============================================================================
-
-; --- Type 0: Top Row Squid (30 Points) ---
-; Frame 0 (tentacles spread)
-invader_squid_f0:
-        .byte   $00, $00, $77, $77, $00, $00    ; Row 0
-        .byte   $00, $07, $77, $77, $70, $00    ; Row 1
-        .byte   $00, $77, $77, $77, $77, $00    ; Row 2
-        .byte   $00, $77, $17, $71, $77, $00    ; Row 3 (eyes: white $1)
-        .byte   $00, $77, $77, $77, $77, $00    ; Row 4
-        .byte   $00, $00, $B0, $0B, $00, $00    ; Row 5 (tentacles: pink $B)
-        .byte   $00, $0B, $0B, $B0, $B0, $00    ; Row 6
-        .byte   $00, $B0, $B0, $0B, $0B, $00    ; Row 7
-
-; Frame 1 (tentacles together)
-invader_squid_f1:
-        .byte   $00, $00, $77, $77, $00, $00    ; Row 0
-        .byte   $00, $07, $77, $77, $70, $00    ; Row 1
-        .byte   $00, $77, $77, $77, $77, $00    ; Row 2
-        .byte   $00, $77, $17, $71, $77, $00    ; Row 3
-        .byte   $00, $77, $77, $77, $77, $00    ; Row 4
-        .byte   $00, $0B, $B0, $0B, $B0, $00    ; Row 5
-        .byte   $00, $B0, $0B, $B0, $0B, $00    ; Row 6
-        .byte   $00, $0B, $00, $00, $B0, $00    ; Row 7
-
-; --- Type 1: Middle Rows Crab (20 Points) ---
-; Frame 0 (legs down)
-invader_crab_f0:
-        .byte   $00, $80, $00, $08, $00, $00    ; Row 0
-        .byte   $00, $08, $00, $80, $00, $00    ; Row 1
-        .byte   $00, $55, $55, $55, $50, $00    ; Row 2 (body: yellow $5)
-        .byte   $05, $51, $55, $51, $55, $00    ; Row 3 (eyes: white $1)
-        .byte   $05, $55, $55, $55, $55, $00    ; Row 4
-        .byte   $80, $55, $55, $55, $08, $00    ; Row 5 (claws: orange $8)
-        .byte   $80, $80, $00, $08, $08, $00    ; Row 6
-        .byte   $00, $08, $80, $88, $00, $00    ; Row 7
-
-; Frame 1 (legs up)
-invader_crab_f1:
-        .byte   $00, $80, $00, $08, $00, $00    ; Row 0
-        .byte   $80, $08, $00, $80, $08, $00    ; Row 1
-        .byte   $80, $55, $55, $55, $08, $00    ; Row 2
-        .byte   $55, $51, $55, $51, $55, $50    ; Row 3
-        .byte   $55, $55, $55, $55, $55, $50    ; Row 4
-        .byte   $00, $55, $55, $55, $50, $00    ; Row 5
-        .byte   $00, $08, $00, $80, $00, $00    ; Row 6
-        .byte   $00, $80, $00, $08, $00, $00    ; Row 7
-
-; --- Type 2: Bottom Rows Octopus (10 Points) ---
-; Frame 0 (tentacles spread)
-invader_octo_f0:
-        .byte   $00, $00, $33, $33, $00, $00    ; Row 0
-        .byte   $00, $33, $33, $33, $33, $00    ; Row 1
-        .byte   $03, $33, $33, $33, $33, $30    ; Row 2 (body: green $3)
-        .byte   $03, $35, $53, $35, $53, $30    ; Row 3 (eyes: yellow $5)
-        .byte   $03, $33, $33, $33, $33, $30    ; Row 4
-        .byte   $00, $99, $00, $00, $99, $00    ; Row 5 (tentacles: steel blue $9)
-        .byte   $09, $90, $99, $99, $09, $90    ; Row 6
-        .byte   $90, $90, $00, $00, $09, $09    ; Row 7
-
-; Frame 1 (tentacles together)
-invader_octo_f1:
-        .byte   $00, $00, $33, $33, $00, $00    ; Row 0
-        .byte   $00, $33, $33, $33, $33, $00    ; Row 1
-        .byte   $03, $33, $33, $33, $33, $30    ; Row 2
-        .byte   $03, $35, $53, $35, $53, $30    ; Row 3
-        .byte   $03, $33, $33, $33, $33, $30    ; Row 4
-        .byte   $00, $03, $33, $33, $30, $00    ; Row 5
-        .byte   $00, $99, $00, $00, $99, $00    ; Row 6
-        .byte   $09, $90, $00, $00, $09, $90    ; Row 7
-
-; --- Invader Explosion Frames (3-Frame Expanding Starburst) ---
-; Frame 0: Bright inner core flash
-invader_explosion_f0:
-        .byte   $00, $00, $00, $00, $00, $00    ; Row 0
-        .byte   $00, $05, $10, $01, $50, $00    ; Row 1
-        .byte   $00, $51, $15, $51, $15, $00    ; Row 2
-        .byte   $05, $11, $11, $11, $11, $50    ; Row 3 (Intense white/yellow core)
-        .byte   $05, $11, $11, $11, $11, $50    ; Row 4
-        .byte   $00, $51, $15, $51, $15, $00    ; Row 5
-        .byte   $00, $05, $10, $01, $50, $00    ; Row 6
-        .byte   $00, $00, $00, $00, $00, $00    ; Row 7
-
-; Frame 1: Expanding starburst
-invader_explosion:
-invader_explosion_f1:
-        .byte   $00, $20, $00, $00, $02, $00    ; Row 0 (Red sparks $2)
-        .byte   $08, $01, $00, $00, $10, $80    ; Row 1 (Orange $8, White $1)
-        .byte   $00, $81, $50, $05, $18, $00    ; Row 2 (Yellow $5)
-        .byte   $21, $55, $11, $11, $55, $12    ; Row 3 (Expanding blast)
-        .byte   $21, $55, $11, $11, $55, $12    ; Row 4
-        .byte   $00, $81, $50, $05, $18, $00    ; Row 5
-        .byte   $08, $01, $00, $00, $10, $80    ; Row 6
-        .byte   $00, $20, $00, $00, $02, $00    ; Row 7
-
-; Frame 2: Dissipating outer sparks & embers
-invader_explosion_f2:
-        .byte   $20, $08, $02, $20, $80, $02    ; Row 0 (Outer embers)
-        .byte   $05, $00, $80, $08, $00, $50    ; Row 1
-        .byte   $80, $20, $00, $00, $02, $08    ; Row 2 (Hollow center)
-        .byte   $02, $00, $00, $00, $00, $20    ; Row 3
-        .byte   $02, $00, $00, $00, $00, $20    ; Row 4
-        .byte   $80, $20, $00, $00, $02, $08    ; Row 5
-        .byte   $05, $00, $80, $08, $00, $50    ; Row 6
-        .byte   $20, $08, $02, $20, $80, $02    ; Row 7
+; --- Palettes 2 & 3 and 4bpp Invader/Explosion Bitmaps (generated from assets/invaders.png & assets/sprites.png) ---
+.include "invaders_bitmaps.inc"
 
 ; --- Invader Blank / Erase Buffer (48 Bytes of Zeros) ---
 invader_blank:

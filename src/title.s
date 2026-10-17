@@ -459,7 +459,8 @@ initials_screen_init:
         sta     player_initials+2
         stz     player_initials+3
         stz     title_blink_timer
-        stz     key_debounce
+        lda     #20
+        sta     key_debounce
         stz     key_debounce+1
 
         jsr     sfx_stop_ufo
@@ -468,6 +469,19 @@ initials_screen_init:
 
 .ifndef __TEST__
         jsr     graphics_hide_gameplay
+
+        ; Drain hardware keyboard FIFO so keys pressed during gameplay are discarded
+        lda     #BANK_KEYBOARD
+        sta     BANK_SELECT_D
+@flush_fifo:
+        lda     $D080
+        and     #$7F
+        beq     @fifo_flushed
+        lda     $D081
+        bra     @flush_fifo
+@fifo_flushed:
+        lda     #BANK_VCGA
+        sta     BANK_SELECT_D
 .endif
 
         ; Clear rows 5..22 on Layer 0
@@ -622,7 +636,9 @@ initials_screen_update:
         bne     :+
         jmp     @check_matrix_initials
 :
-        ; Pop ASCII char from FIFO
+        ; Pop ASCII char from FIFO and arm matrix debounce so held key doesn't double-trigger
+        lda     #15
+        sta     key_debounce
         lda     $D081
         sta     scratch_byte
 
@@ -954,6 +970,48 @@ hud_redraw_gameplay:
         ldx     #0
         jsr     draw_string_l0
 
+        jsr     hud_update_score
+
+        lda     #<str_zeros
+        sta     ptr1
+        lda     #>str_zeros
+        sta     ptr1+1
+        lda     #32
+        ldx     #1
+        jsr     draw_string_l0
+
+        jsr     hud_update_lives
+
+        lda     #<str_credit
+        sta     ptr1
+        lda     #>str_credit
+        sta     ptr1+1
+        lda     #28
+        ldx     #24
+        jsr     draw_string_l0
+        rts
+
+; ==============================================================================
+; hud_update_score
+; Updates high_score if player_score exceeds it, and renders both on Layer 0 Row 1
+; ==============================================================================
+hud_update_score:
+        ; Check if player_score > high_score
+        lda     player_score+1
+        cmp     high_score+1
+        bcc     @draw_scores
+        bne     @new_high
+        lda     player_score
+        cmp     high_score
+        bcc     @draw_scores
+@new_high:
+        lda     player_score
+        sta     high_score
+        lda     player_score+1
+        sta     high_score+1
+
+@draw_scores:
+.ifndef __TEST__
         lda     player_score
         sta     tmp1
         lda     player_score+1
@@ -979,24 +1037,7 @@ hud_redraw_gameplay:
         lda     #18
         ldx     #1
         jsr     draw_string_l0
-
-        lda     #<str_zeros
-        sta     ptr1
-        lda     #>str_zeros
-        sta     ptr1+1
-        lda     #32
-        ldx     #1
-        jsr     draw_string_l0
-
-        jsr     hud_update_lives
-
-        lda     #<str_credit
-        sta     ptr1
-        lda     #>str_credit
-        sta     ptr1+1
-        lda     #28
-        ldx     #24
-        jsr     draw_string_l0
+.endif
         rts
 
 ; ==============================================================================

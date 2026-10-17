@@ -275,16 +275,17 @@ graphics_init:
         sta     VCGA_L3_BASE + L_STRIDE + 1
         lda     #LAYER_MODE_BITMAP
         sta     VCGA_L3_BASE + L_MODE
-        lda     #((3 << 2) | ATTR_BPP_4)
+        lda     #((1 << 2) | ATTR_BPP_4)
         sta     VCGA_L3_BASE + L_ATTR
         lda     #STRETCH_2X
         sta     VCGA_L3_BASE + L_STRETCH
-        stz     VCGA_L3_BASE + L_COLOR_SHIFT
+        lda     #16
+        sta     VCGA_L3_BASE + L_COLOR_SHIFT
 
         ; Clear and procedurally generate Layer 3 Starfield
         jsr     generate_procedural_starfield
 
-        ; 9. Setup Hardware Sprites (0..31)
+        ; 9. Setup Hardware Sprites (0..31) using Palette 3
         ; Initialize Group 0: 16x16 Melded Player Tank (Sprites 0..3)
         lda     #<(ACTIVE_X + (((LOGICAL_WIDTH / 2) - 8) * 2))  ; Initial player X (screen centered = 344)
         sta     VCGA_SPRITE_BASE + (SPRITE_TANK_ROOT * SPRITE_STRIDE) + S_X
@@ -296,7 +297,7 @@ graphics_init:
         sta     VCGA_SPRITE_BASE + (SPRITE_TANK_ROOT * SPRITE_STRIDE) + S_Y + 1
         lda     #TILE_TANK_TL
         sta     VCGA_SPRITE_BASE + (SPRITE_TANK_ROOT * SPRITE_STRIDE) + S_TILE
-        lda     #(ATTR_TRANSPARENT | (4 << 4) | (2 << 2) | ATTR_BPP_4)
+        lda     #(ATTR_TRANSPARENT | (4 << 4) | (3 << 2) | ATTR_BPP_4)
         sta     VCGA_SPRITE_BASE + (SPRITE_TANK_ROOT * SPRITE_STRIDE) + S_ATTR
         lda     #(SPRITE_ENABLE | SPRITE_Z_OVERRIDE | STRETCH_2X)
         sta     VCGA_SPRITE_BASE + (SPRITE_TANK_ROOT * SPRITE_STRIDE) + S_FLAGS
@@ -319,7 +320,7 @@ graphics_init:
         sta     VCGA_SPRITE_BASE + (SPRITE_UFO_ROOT * SPRITE_STRIDE) + S_Y + 1
         lda     #TILE_UFO_TL
         sta     VCGA_SPRITE_BASE + (SPRITE_UFO_ROOT * SPRITE_STRIDE) + S_TILE
-        lda     #(ATTR_TRANSPARENT | (4 << 4) | (2 << 2) | ATTR_BPP_4)
+        lda     #(ATTR_TRANSPARENT | (4 << 4) | (3 << 2) | ATTR_BPP_4)
         sta     VCGA_SPRITE_BASE + (SPRITE_UFO_ROOT * SPRITE_STRIDE) + S_ATTR
         lda     #STRETCH_2X         ; Disabled initially (bit 7 = 0)
         sta     VCGA_SPRITE_BASE + (SPRITE_UFO_ROOT * SPRITE_STRIDE) + S_FLAGS
@@ -335,28 +336,28 @@ graphics_init:
         ; Initialize Missiles (Sprites 8..11)
         lda     #TILE_PLAYER_MISSILE
         sta     VCGA_SPRITE_BASE + (SPRITE_PLAYER_MISSILE * SPRITE_STRIDE) + S_TILE
-        lda     #(ATTR_TRANSPARENT | (4 << 4) | (2 << 2) | ATTR_BPP_4)
+        lda     #(ATTR_TRANSPARENT | (4 << 4) | (3 << 2) | ATTR_BPP_4)
         sta     VCGA_SPRITE_BASE + (SPRITE_PLAYER_MISSILE * SPRITE_STRIDE) + S_ATTR
         lda     #STRETCH_2X
         sta     VCGA_SPRITE_BASE + (SPRITE_PLAYER_MISSILE * SPRITE_STRIDE) + S_FLAGS
 
         lda     #TILE_INV_MISSILE_BASE
         sta     VCGA_SPRITE_BASE + (SPRITE_INV_MISSILE0 * SPRITE_STRIDE) + S_TILE
-        lda     #(ATTR_TRANSPARENT | (4 << 4) | (2 << 2) | ATTR_BPP_4)
+        lda     #(ATTR_TRANSPARENT | (4 << 4) | (3 << 2) | ATTR_BPP_4)
         sta     VCGA_SPRITE_BASE + (SPRITE_INV_MISSILE0 * SPRITE_STRIDE) + S_ATTR
         lda     #STRETCH_2X
         sta     VCGA_SPRITE_BASE + (SPRITE_INV_MISSILE0 * SPRITE_STRIDE) + S_FLAGS
 
         lda     #(TILE_INV_MISSILE_BASE + 3)
         sta     VCGA_SPRITE_BASE + (SPRITE_INV_MISSILE1 * SPRITE_STRIDE) + S_TILE
-        lda     #(ATTR_TRANSPARENT | (4 << 4) | (2 << 2) | ATTR_BPP_4)
+        lda     #(ATTR_TRANSPARENT | (4 << 4) | (3 << 2) | ATTR_BPP_4)
         sta     VCGA_SPRITE_BASE + (SPRITE_INV_MISSILE1 * SPRITE_STRIDE) + S_ATTR
         lda     #STRETCH_2X
         sta     VCGA_SPRITE_BASE + (SPRITE_INV_MISSILE1 * SPRITE_STRIDE) + S_FLAGS
 
         lda     #(TILE_INV_MISSILE_BASE + 6)
         sta     VCGA_SPRITE_BASE + (SPRITE_INV_MISSILE2 * SPRITE_STRIDE) + S_TILE
-        lda     #(ATTR_TRANSPARENT | (4 << 4) | (2 << 2) | ATTR_BPP_4)
+        lda     #(ATTR_TRANSPARENT | (4 << 4) | (3 << 2) | ATTR_BPP_4)
         sta     VCGA_SPRITE_BASE + (SPRITE_INV_MISSILE2 * SPRITE_STRIDE) + S_ATTR
         lda     #STRETCH_2X
         sta     VCGA_SPRITE_BASE + (SPRITE_INV_MISSILE2 * SPRITE_STRIDE) + S_FLAGS
@@ -396,12 +397,13 @@ graphics_init_invaders:
 
 @row_loop:
         ldy     #0                      ; Column counter (0..10)
-        lda     #48                     ; Starting Col X
+        lda     #74                     ; Starting Col X (centers 172px fleet on 320px screen)
         sta     tmp1                    ; Current Col X
 
 @col_loop:
         lda     tmp1
         sta     invader_pos_x, x
+        stz     invader_pos_x_hi, x
         lda     tmp2
         sta     invader_pos_y, x
 
@@ -642,12 +644,12 @@ graphics_update_starfield:
 @write_palette:
         plx
         txa
-        asl                             ; Offset in Palette 3: color * 2
+        asl                             ; Offset in Palette 1 (entries 16..31): 32 + color * 2
         tay
         lda     tmp1
-        sta     PALETTE_3, y
+        sta     PALETTE_1 + 32, y
         lda     tmp1+1
-        sta     PALETTE_3+1, y
+        sta     PALETTE_1 + 33, y
 
         inx
         cpx     #16
@@ -670,8 +672,10 @@ blit_invader:
 
         ; 1. Lookup invader logical coordinates
         ldx     scratch_byte
-        lda     invader_pos_x, x        ; Logical X (0..319)
+        lda     invader_pos_x, x        ; Logical X low (0..319)
         sta     tmp1
+        lda     invader_pos_x_hi, x     ; Logical X high (0..1)
+        sta     tmp1+1
         lda     invader_pos_y, x        ; Logical Y (28..179)
         sta     tmp2
 
@@ -687,8 +691,10 @@ blit_invader:
         lda     #<L2_BYTE_STRIDE        ; 160 bytes per line
         sta     MUL_B
         stz     MUL_B+1
+        lda     tmp1+1
+        lsr                             ; Shift bit 8 into Carry
         lda     tmp1
-        lsr                             ; 2 pixels per byte in 4bpp
+        ror                             ; 2 pixels per byte in 4bpp (0..159)
         clc
         adc     #<L2_VRAM_OFFSET        ; $2000
         sta     MUL_C
@@ -933,7 +939,7 @@ update_missile_sprites:
 
         lda     #TILE_PLAYER_MISSILE
         sta     VCGA_SPRITE_BASE + (SPRITE_PLAYER_MISSILE * SPRITE_STRIDE) + S_TILE
-        lda     #(ATTR_TRANSPARENT | (4 << 4) | (2 << 2) | ATTR_BPP_4)
+        lda     #(ATTR_TRANSPARENT | (4 << 4) | (3 << 2) | ATTR_BPP_4)
         sta     VCGA_SPRITE_BASE + (SPRITE_PLAYER_MISSILE * SPRITE_STRIDE) + S_ATTR
         lda     #(SPRITE_ENABLE | SPRITE_Z_OVERRIDE | STRETCH_2X)
         sta     VCGA_SPRITE_BASE + (SPRITE_PLAYER_MISSILE * SPRITE_STRIDE) + S_FLAGS
@@ -1008,7 +1014,7 @@ update_missile_sprites:
         adc     #TILE_INV_MISSILE_BASE
         ldy     im_sprite_table, x
         sta     VCGA_SPRITE_BASE + S_TILE, y
-        lda     #(ATTR_TRANSPARENT | (4 << 4) | (2 << 2) | ATTR_BPP_4)
+        lda     #(ATTR_TRANSPARENT | (4 << 4) | (3 << 2) | ATTR_BPP_4)
         sta     VCGA_SPRITE_BASE + S_ATTR, y
         lda     #(SPRITE_ENABLE | SPRITE_Z_OVERRIDE | STRETCH_2X)
         sta     VCGA_SPRITE_BASE + S_FLAGS, y
