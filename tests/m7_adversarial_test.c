@@ -60,13 +60,13 @@ static void test_one_invader_speedup_duty_cycle(void) {
         for (step = 0; step < 10; ++step) {
             unsigned char prev_x = invader_pos_x[sole_idx];
             invaders_step_one();
-            /* Every single frame must advance position by 2px */
-            TEST_ASSERT_EQ(invader_pos_x[sole_idx], prev_x + 2);
+            /* Every single frame must advance position by INVADER_STEP_PX (3px) */
+            TEST_ASSERT_EQ(invader_pos_x[sole_idx], prev_x + INVADER_STEP_PX);
         }
     }
 }
 
-/* Test 1.2: 1-Invader Edge Bounces at Screen Boundaries (X >= 240 and X < 17) */
+/* Test 1.2: 1-Invader Edge Bounces at Screen Boundaries (X >= 292 and X < 17) */
 static void test_one_invader_edge_bounces(void) {
     int step;
     PRINT_TEST_NAME();
@@ -80,43 +80,43 @@ static void test_one_invader_edge_bounces(void) {
     TEST_ASSERT_EQ(invaders_alive_cnt, 1);
 
     /* --- Right Edge Bounce (X >= 292) --- */
-    invader_pos_x[0] = (290 & 0xFF);
-    invader_pos_x_hi[0] = (290 >> 8);
+    invader_pos_x[0] = (289 & 0xFF);
+    invader_pos_x_hi[0] = (289 >> 8);
     invader_pos_y[0] = 50;
     invader_dir = 0; /* Moving right */
     invader_edge_hit = 0;
     invader_drop_request = 0;
 
-    /* Step 1: Reaches 292 -> edge hit latched */
+    /* Step 1: 289 + 3 = 292 -> edge hit latched */
     invaders_step_one();
     TEST_ASSERT_EQ(invader_pos_x[0] | (invader_pos_x_hi[0] << 8), 292);
     /* For invader 0, wrapping happens immediately at end of pass */
     TEST_ASSERT_EQ(invader_dir, 1); /* Reversed to left! */
     TEST_ASSERT_EQ(invader_drop_request, 1);
 
-    /* Step 2: Next frame executes drop pass -> drops by 8px and steps left to 290 */
+    /* Step 2: Next frame executes drop pass -> drops by 8px and steps left to 289 */
     invaders_step_one();
     TEST_ASSERT_EQ(invader_pos_y[0], 58);
-    TEST_ASSERT_EQ(invader_pos_x[0] | (invader_pos_x_hi[0] << 8), 290);
+    TEST_ASSERT_EQ(invader_pos_x[0] | (invader_pos_x_hi[0] << 8), 289);
     TEST_ASSERT_EQ(invader_dir, 1);
     TEST_ASSERT_EQ(invader_drop_request, 0); /* Cleared after pass */
 
     /* --- Left Edge Bounce (X < 17) --- */
-    invader_pos_x[0] = 18;
+    invader_pos_x[0] = 19;
     invader_pos_x_hi[0] = 0;
     invader_edge_hit = 0;
     invader_drop_request = 0;
 
-    /* Step 1: 18 - 2 = 16 (< 17) -> edge hit latched */
+    /* Step 1: 19 - 3 = 16 (< 17) -> edge hit latched */
     invaders_step_one();
     TEST_ASSERT_EQ(invader_pos_x[0], 16);
     TEST_ASSERT_EQ(invader_dir, 0); /* Reversed to right! */
     TEST_ASSERT_EQ(invader_drop_request, 1);
 
-    /* Step 2: Drops by 8px and steps right to 18 */
+    /* Step 2: Drops by 8px and steps right to 19 */
     invaders_step_one();
     TEST_ASSERT_EQ(invader_pos_y[0], 66);
-    TEST_ASSERT_EQ(invader_pos_x[0], 18);
+    TEST_ASSERT_EQ(invader_pos_x[0], 19);
     TEST_ASSERT_EQ(invader_dir, 0);
     TEST_ASSERT_EQ(invader_drop_request, 0);
 }

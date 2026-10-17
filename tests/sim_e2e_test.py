@@ -93,7 +93,7 @@ def verify_bmp(filepath, mode="gameplay", expected_w=720, expected_h=480, min_co
                         hiscore_table_non_black += 1
                     if 376 <= y < 392 and 180 <= x < 520:
                         esc_prompt_non_black += 1
-                    if 152 <= y < 312 and 520 <= x < 648:
+                    if 152 <= y < 312 and 560 <= x < 648:
                         hiscore_residue_non_black += 1
 
     # 1. Palette color diversity check

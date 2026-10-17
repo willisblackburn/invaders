@@ -20,7 +20,7 @@
 #define INVADERS_TOTAL          55
 #define INVADERS_ROWS           5
 #define INVADERS_COLS           11
-#define INVADER_STEP_PX         2
+#define INVADER_STEP_PX         3
 #define INVADER_DROP_PX         8
 #define WAVE_DROP_PX            8
 #define MAX_WAVE_DROPS          5

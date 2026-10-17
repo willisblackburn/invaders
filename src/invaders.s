@@ -155,9 +155,8 @@ start:
         lda     #BANK_VCGA          ; $B0 -> Window D ($D000-$DFFF)
         sta     BANK_SELECT_D
 
-        ; Initialize Bus Accelerator (Color Depth 4bpp, Line Mode Off)
-        lda     #MODE_4BPP
-        sta     MODE
+        ; Initialize Bus Accelerator (8bpp byte mode, resets steps=1, fracs=0, mask=0)
+        stz     MODE
 
         ; Transfer control to master game initialization
         jmp     game_boot

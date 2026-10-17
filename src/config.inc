@@ -64,7 +64,7 @@ BONUS_LIFE_SCORE    = 1500      ; 1,500 points awards extra tank
 INVADERS_TOTAL      = 55        ; 11 cols x 5 rows
 INVADERS_ROWS       = 5
 INVADERS_COLS       = 11
-INVADER_STEP_PX     = 2         ; 2 logical pixels = 1 byte in 4bpp
+INVADER_STEP_PX     = 3         ; 3 logical pixels per step (tests sub-byte 4bpp shifting)
 INVADER_DROP_PX     = 8         ; 8 logical pixels drop on edge bounce
 WAVE_DROP_PX        = 8         ; Each wave starts 8px lower
 MAX_WAVE_DROPS      = 5         ; Wraps after 5 waves

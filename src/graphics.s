@@ -659,16 +659,21 @@ graphics_update_starfield:
 
 ; ==============================================================================
 ; blit_invader - Blit Invader Animation Frame to Layer 2 VRAM
+; Uses VC83 Bus Accelerator Block Copy (COPY_SRC_DST, DST_FRAC, DST_MASK, MUL_TO_DST)
+; to handle both byte-aligned (even X) and nibble-shifted (odd X) 4bpp blits.
 ; Inputs:
 ;   A = Invader index (0..54)
-;   X = Frame (0 or 1, or 2 for explosion)
+;   X = Frame (0 or 1, or 2..4 for explosion)
 ;   Y = Erase flag (0 = draw, 1 = erase)
 ; ==============================================================================
 blit_invader:
         ; Save inputs
         sta     scratch_byte            ; Invader index (0..54)
-        stx     tmp_x                   ; Frame (0..2)
+        stx     tmp_x                   ; Frame (0..4)
         sty     tmp_y                   ; Erase flag (0 or 1)
+
+        ; Reset Bus Accelerator pointers: 8bpp mode, steps = +1, fracs = 0, mask = $00
+        stz     MODE
 
         ; 1. Lookup invader logical coordinates
         ldx     scratch_byte
@@ -687,7 +692,7 @@ blit_invader:
 :       sta     MUL_A
         stz     MUL_A+1
 
-        ; 3. Compute DST address: $2000 + (rel_Y * 160) + (logical_X >> 1)
+        ; 3. Configure Multiply-Add: $2000 + (rel_Y * 160) + (logical_X >> 1)
         lda     #<L2_BYTE_STRIDE        ; 160 bytes per line
         sta     MUL_B
         stz     MUL_B+1
@@ -702,14 +707,10 @@ blit_invader:
         adc     #0
         sta     MUL_C+1
         stz     MUL_C+2
-        sta     MUL_TO_DST              ; Copies MUL_RESULT to DST_ADDR combinationally
         lda     #$80                    ; Segment $80 (VRAM)
         sta     DST_ADDR+2
-        lda     #1
-        sta     DST_STEP
-        stz     DST_STEP+1
 
-        ; 4. Determine Source bitmap pointer
+        ; 4. Determine Source bitmap pointer (12x8 @ 4bpp = 6 bytes/row x 8 rows)
         lda     tmp_y                   ; Erase flag
         bne     @use_blank
         lda     tmp_x                   ; Frame index
@@ -750,36 +751,60 @@ blit_invader:
 
 @src_ready:
         stz     SRC_ADDR+2              ; Segment $00 (System RAM)
-        lda     #1
-        sta     SRC_STEP
-        stz     SRC_STEP+1
 
-        ; 5. High-Speed Bus Accelerator Blit: 8 Rows x 6 Bytes
-        ldy     #8
+        ; 5. Configure sub-byte alignment d = (X & 1) * 4 and trailing mask ($FF >> d)
+        ldx     #$FF                    ; Trailing 7th-byte mask for d = 0 ($FF = no-op write)
+        lda     tmp1
+        and     #1
+        beq     @aligned_setup
+        lda     #4                      ; d = 4 bits (1 pixel shift in 4bpp)
+        ldx     #$0F                    ; Trailing 7th-byte mask for d = 4 ($0F = high nibble only)
+@aligned_setup:
+        sta     DST_FRAC                ; Sets d (0 or 4); MUL_TO_DST will auto-arm first-byte mask ($00 or $F0)
+
+        ; 6. Unified Block-Copy Loop (works for any alignment s, d in 0..7)
+        ldy     #8                      ; 8 scanlines
 @row_loop:
-        lda     SRC_DATA_INC
-        sta     DST_DATA_INC
-        lda     SRC_DATA_INC
-        sta     DST_DATA_INC
-        lda     SRC_DATA_INC
-        sta     DST_DATA_INC
-        lda     SRC_DATA_INC
-        sta     DST_DATA_INC
-        lda     SRC_DATA_INC
-        sta     DST_DATA_INC
-        lda     SRC_DATA_INC
-        sta     DST_DATA_INC
+        sta     MUL_TO_DST              ; DST_ADDR = row start, auto-arms DST_MASK ($00 or $F0)
 
-        ; Advance DST_ADDR to next line (+160 - 6 = +154 bytes)
-        clc
-        lda     DST_ADDR
-        adc     #154
-        sta     DST_ADDR
-        bcc     :+
-        inc     DST_ADDR+1
-:       dey
+        ; Priming read: loads S0 into src_latch (prev1)
+        bit     COPY_SRC_DST
+
+        ; Byte 0: first destination byte (merged under auto-armed first-byte mask)
+        bit     DST_DATA                ; Latch first destination byte
+        lda     COPY_SRC_DST            ; Read S1; outputs ({prev2, S0, S1} >> (8 + d - s))
+        sta     COPY_SRC_DST            ; Write under first-byte mask (resets DST_MASK to $00)
+
+        ; Bytes 1..5: 5 middle bytes (unmasked)
+        lda     COPY_SRC_DST
+        sta     COPY_SRC_DST
+        lda     COPY_SRC_DST
+        sta     COPY_SRC_DST
+        lda     COPY_SRC_DST
+        sta     COPY_SRC_DST
+        lda     COPY_SRC_DST
+        sta     COPY_SRC_DST
+        lda     COPY_SRC_DST
+        sta     COPY_SRC_DST
+
+        ; Byte 6: trailing 7th byte (merged under X = $FF >> d; no-op when d = 0)
+        bit     DST_DATA                ; Latch 7th destination byte
+        lda     COPY_SRC_DST            ; Read S7; outputs ({S5, S6, S7} >> (8 + d - s))
+        stx     DST_MASK                ; Arm trailing-byte mask ($FF when d=0, $0F when d=4)
+        sta     COPY_SRC_DST            ; Write under trailing-byte mask
+
+        ; SRC advanced N + 1 = 8 bytes for a 6-byte source row; step SRC_ADDR back by 2
+        sec
+        lda     SRC_ADDR
+        sbc     #2
+        sta     SRC_ADDR
+        bcs     :+
+        dec     SRC_ADDR+1
+:
+        inc     MUL_A                   ; Next scanline (rel_Y + 1)
+        dey
         bne     @row_loop
-
+        stz     DST_FRAC
         rts
 
 ; ==============================================================================
