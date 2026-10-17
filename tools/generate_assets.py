@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-tools/generate_assets.py - VC83 Space Invaders Custom Artwork & PNG Asset Pipeline
+tools/generate_assets.py - VC83 Invaders Custom Artwork & PNG Asset Pipeline
 
 Reads (and seeds if missing) two 16-color indexed PNG sprite sheets:
   - assets/invaders.png (12x72 indexed PNG, Palette 2):
@@ -797,7 +797,7 @@ def pack_planar_tiles():
     return bank4 + bank5, bank6 + bank7
 
 def main():
-    parser = argparse.ArgumentParser(description="Generate VC83 Space Invaders assets from indexed PNGs")
+    parser = argparse.ArgumentParser(description="Generate VC83 Invaders assets from indexed PNGs")
     parser.add_argument("--outdir", required=True, help="Directory to save generated asset binaries")
     parser.add_argument("--assets-dir", default="assets", help="Directory containing editable indexed PNGs")
     args = parser.parse_args()

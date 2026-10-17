@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 tests/test_m2_graphics_challenger.py - Empirical Challenger Verification Harness for M2
-Boots vc83_sim with build/sd.img via automation TCP socket, sends EXEC "D:INVADERS.PRG"
+Boots vc83_sim with build/sd.img via automation TCP socket, sends EXEC "INVADERS.PRG"
 with delay >= 0.12s, captures frames, and empirically verifies:
 1. Screen geometry (640x400 active centered display with 40px borders on 720x480)
 2. Starfield twinkle across frames (Layer 3 color modulation)
@@ -116,7 +116,7 @@ def run_simulation():
             time.sleep(0.15)
 
         # Type command with >= 0.12s inter-keystroke delay
-        cmd_str = 'EXEC "D:INVADERS.PRG"'
+        cmd_str = 'EXEC "INVADERS.PRG"'
         print(f"[CHALLENGER] Typing '{cmd_str}' with 0.13s inter-keystroke delay...")
         for ch in cmd_str:
             send_cmd(sock, f"keypress '{ch}'")

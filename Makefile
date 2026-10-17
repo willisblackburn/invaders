@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-# Makefile for VC83 Space Invaders (INVADERS.PRG)
+# Makefile for VC83 Invaders (INVADERS.PRG)
 
 CPU ?= 65c02
 PYTHON ?= python3

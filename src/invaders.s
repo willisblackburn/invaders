@@ -1,5 +1,5 @@
 ; ==============================================================================
-; SPACE INVADERS for VC83 Retrocomputer
+; VC83 INVADERS for VC83 Retrocomputer
 ; Top-Level Translation Unit
 ; ==============================================================================
 

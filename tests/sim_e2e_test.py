@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-tests/sim_e2e_test.py - Automated End-to-End Test Runner for VC83 Space Invaders
+tests/sim_e2e_test.py - Automated End-to-End Test Runner for VC83 Invaders
 Controls vc83_sim via TCP automation socket (port 8384) and verifies execution
 and screenshot frame capture.
 """
@@ -119,7 +119,7 @@ def verify_bmp(filepath, mode="gameplay", expected_w=720, expected_h=480, min_co
             log(f"ERROR: Corrupt ASCII countdown detected on Title Screen Row 2: {row2_non_black} px (expected < 100 starfield pixels)")
             return False
         if title_hdr_non_black < 300:
-            log(f"ERROR: Title header '* SPACE INVADERS *' missing: {title_hdr_non_black} px (expected >= 300)")
+            log(f"ERROR: Title header '* VC83 INVADERS *' missing: {title_hdr_non_black} px (expected >= 300)")
             return False
         if hiscore_table_non_black < 3000:
             log(f"ERROR: High score table missing: {hiscore_table_non_black} px (expected >= 3000)")
@@ -251,9 +251,9 @@ def main():
             send_cmd("keypress return")
             time.sleep(0.15)
 
-        # 3. Type EXEC "D:INVADERS.PRG"
-        log("Typing: EXEC \"D:INVADERS.PRG\"")
-        command_str = 'EXEC "D:INVADERS.PRG"'
+        # 3. Type EXEC "INVADERS.PRG"
+        log("Typing: EXEC \"INVADERS.PRG\"")
+        command_str = 'EXEC "INVADERS.PRG"'
         for ch in command_str:
             send_cmd(f"keypress '{ch}'")
             time.sleep(0.12)

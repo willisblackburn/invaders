@@ -1,5 +1,5 @@
 ; ==============================================================================
-; src/sound.s - VCSS Audio Driver & Sound Effects Engine for Space Invaders
+; src/sound.s - VCSS Audio Driver & Sound Effects Engine for VC83 Invaders
 ; ==============================================================================
 ; Provides 100% collision-free audio across 8 hardware voices and 4 timbres:
 ;   Voices 0-3: Quiet atmospheric C-minor background theme music (Timbre 0)

@@ -117,7 +117,7 @@ Space Invaders for the VC83 retrocomputer is a complete, authentic arcade game i
 | 33 | Wave Progression & Reset | Advance wave on all 55 killed, start 8px lower, wrap at 5, restore shields | M4 | R3 |
 | 34 | Mystery UFO Flying Engine | Periodic appearance, timer driven, flight across top row | M4 | R3 |
 | 35 | Hardware Keyboard Matrix Polling | Direct matrix polling at $D086–$D08F, Arrow keys, Space, Shift, ESC | M4 | R3 |
-| 36 | High Scores Persistence | Read/write `D:INVSCORE.DAT` (50B format), fallback default WBB #1 | M5 | R4 |
+| 36 | High Scores Persistence | Read/write `INVSCORE.DAT` (50B format), fallback default WBB #1 | M5 | R4 |
 | 37 | Title / High-Score Screen | Top 10 scores display, instructions, blinking credits | M5 | R4 |
 | 38 | High Score Table Sorting | Qualification, in-place insertion, top 10 truncation | M5 | R4 |
 | 39 | Initial Entry Screen | Direct typing (A-Z, Backspace, Enter) and arcade Left/Right + Fire | M5 | R4 |
@@ -141,7 +141,7 @@ Space Invaders for the VC83 retrocomputer is a complete, authentic arcade game i
 | M2 | Graphics Engine & Custom Artwork | VCGA layer setup, custom font & glyphs, 2bpp shields, 4bpp invader bitmaps, starfield palette cycling, melded sprites | M1 | DONE |
 | M3 | VCSS Sound Synthesizer & Audio Engine | VCSS patches, sound effects (march, laser, UFO, explosions), quiet theme, frame-polled `sound_tick` | M1 | DONE |
 | M4 | Core Gameplay Engine & Collisions | Invader stepping cursor, player tank, missiles, collisions, shield erosion, scoring, wave progression, keyboard polling | M1, M2, M3 | DONE |
-| M5 | High Scores & Title Screen | `D:INVSCORE.DAT` persistence, top 10 table, initial entry, Title Screen rendering, state machine | M1, M2, M4 | DONE |
+| M5 | High Scores & Title Screen | `INVSCORE.DAT` persistence, top 10 table, initial entry, Title Screen rendering, state machine | M1, M2, M4 | DONE |
 | M6 | E2E Testing Track & Automation Harness | `sim65` C unit tests (6 subsystems), simulator automation runner (`vc83_sim --automation`), `TEST_INFRA.md`, `TEST_READY.md` | M1 | DONE |
 | M7 | Final Milestone: E2E Verification & Hardening | Pass 100% E2E tests (Tiers 1-4), Tier 5 adversarial hardening, screenshot verification, victory audit report | M4, M5, M6 | DONE |
 
@@ -182,8 +182,8 @@ Space Invaders for the VC83 retrocomputer is a complete, authentic arcade game i
   - Inputs: `X_coord`, `Y_coord`, `crater_type` (0=player missile upwards crater, 1=invader missile downwards crater).
 
 ### 4. High Score Subsystem ↔ Game State (`src/highscore.s`)
-- `highscore_load`: Reads `D:INVSCORE.DAT` via OS file API into table buffer at `$0400`. If absent, seeds with default table (`WBB` #1 with 10,000 pts).
-- `highscore_save`: Writes table buffer at `$0400` to `D:INVSCORE.DAT` (50 bytes).
+- `highscore_load`: Reads `INVSCORE.DAT` via OS file API into table buffer at `$0400`. If absent, seeds with default table (`WBB` #1 with 10,000 pts).
+- `highscore_save`: Writes table buffer at `$0400` to `INVSCORE.DAT` (50 bytes).
 - `highscore_check`: Tests if current score qualifies for top 10.
   - Inputs: `score_lo`, `score_hi`. Outputs: `A` = rank (0..9, or $FF if not qualified).
 - `highscore_insert`: Inserts new entry (initials + score) at given rank, shifting lower entries down.

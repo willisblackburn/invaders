@@ -3,7 +3,7 @@
 tests/test_m5_challenger.py - Empirical Adversarial Verification Harness for Milestone 5
 Focus:
 1. Title Screen & Attract Mode Rendering:
-   - HUD headers, Title "* SPACE INVADERS *"
+   - HUD headers, Title "* VC83 INVADERS *"
    - Score Advances Table (UFO, Squid, Crab, Octo)
    - Top 10 High Score Table (WBB 10,000, AAA 9,000, ..., III 1,000)
    - Blinking prompt "PRESS SPACE TO PLAY"
@@ -13,7 +13,7 @@ Focus:
 3. State Transition: Active Gameplay -> Title via ESC
    - Check whether pressing ESC during gameplay cleanly returns to Title Screen
 4. State Transition: Title -> BASIC via ESC
-   - Check whether pressing ESC on Title Screen reloads BASIC via API_EXEC "A:BASIC.PRG"
+   - Check whether pressing ESC on Title Screen reloads BASIC via API_EXEC "A:START.PRG"
 """
 
 import os
@@ -154,8 +154,8 @@ def run_m5_adversarial_suite():
         for _ in range(3):
             send_cmd(sock, "keypress return")
             time.sleep(0.15)
-        print("[M5_CHALLENGER] Sending EXEC \"D:INVADERS.PRG\"...")
-        for ch in 'EXEC "D:INVADERS.PRG"':
+        print("[M5_CHALLENGER] Sending EXEC \"INVADERS.PRG\"...")
+        for ch in 'EXEC "INVADERS.PRG"':
             send_cmd(sock, f"keypress '{ch}'")
             time.sleep(0.12)
         send_cmd(sock, "keypress return")
@@ -174,11 +174,11 @@ def run_m5_adversarial_suite():
 
         # Check Active Area Coordinates:
         # Logical width 320, height 200 -> Centered active display X=40..680, Y=40..440
-        # Title header "* SPACE INVADERS *" at Row 3 (Col 11..28):
+        # Title header "* VC83 INVADERS *" at Row 3 (Col 11..28):
         # Y = 40 + (3 * 8 * 2) = 88 to 40 + (4 * 8 * 2) = 104
         # X = 40 + (11 * 8 * 2) = 216 to 40 + (29 * 8 * 2) = 504
         title_header_px = frame1.count_active_pixels_in_rect(216, 88, 504, 104)
-        print(f"[M5_CHALLENGER] Title header '* SPACE INVADERS *' active pixels: {title_header_px}")
+        print(f"[M5_CHALLENGER] Title header '* VC83 INVADERS *' active pixels: {title_header_px}")
         assert title_header_px > 300, f"Title header pixels {title_header_px} <= 300"
         results["title_screen_rendered"] = True
 
@@ -249,14 +249,14 @@ def run_m5_adversarial_suite():
             results["gameplay_started"] = True
 
         # 5. EMPIRICAL CRITICAL CHECK: Did clear_l0_rows properly erase Layer 0 Title Screen text?
-        # Check Title header "* SPACE INVADERS *" (Row 3, X=216..504, Y=88..104)
+        # Check Title header "* VC83 INVADERS *" (Row 3, X=216..504, Y=88..104)
         # Check ESC prompt "ESC TO EXIT TO BASIC" (Row 21, X=180..520, Y=376..392)
         # Check High Score right margin outside invader playfield (Cols 30..37, X=520..648, Y=152..312)
         gp_header_px = gp_frame.count_active_pixels_in_rect(216, 88, 504, 104)
         gp_esc_px = gp_frame.count_active_pixels_in_rect(180, 376, 520, 392)
         gp_hiscore_right_px = gp_frame.count_active_pixels_in_rect(520, 152, 648, 312)
         print(f"[M5_CHALLENGER] *** RESIDUE CHECK DURING ACTIVE GAMEPLAY ***")
-        print(f"  Row 3 ('* SPACE INVADERS *') pixel count: {gp_header_px} (expected <= 50 starfield px)")
+        print(f"  Row 3 ('* VC83 INVADERS *') pixel count: {gp_header_px} (expected <= 50 starfield px)")
         print(f"  Row 21 ('ESC TO EXIT TO BASIC') pixel count: {gp_esc_px} (expected <= 100 starfield px)")
         print(f"  Rows 7..16 (Top 10 High Score Table Right Margin) pixel count: {gp_hiscore_right_px} (expected <= 100 starfield px)")
 
@@ -284,7 +284,7 @@ def run_m5_adversarial_suite():
         if title_returned_path:
             known_files.add(title_returned_path)
             t_frame = BMPFrame(title_returned_path)
-            # Verify Title header "* SPACE INVADERS *" is present
+            # Verify Title header "* VC83 INVADERS *" is present
             ret_hdr_px = t_frame.count_active_pixels_in_rect(216, 88, 504, 104)
             print(f"[M5_CHALLENGER] Title header active pixels after ESC from game: {ret_hdr_px}")
             if ret_hdr_px > 300:

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-# Makefile for VC83 Space Invaders Unit Tests (sim65)
+# Makefile for VC83 Invaders Unit Tests (sim65)
 # Follows vc83basic testing strategy
 
 CPU ?= 65c02

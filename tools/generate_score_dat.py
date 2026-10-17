@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-tools/generate_score_dat.py - High Score Table Generator & Inspector for VC83 Space Invaders
-Generates the initial 50-byte D:INVSCORE.DAT file seeded with WBB #1 at 10,000 points.
+tools/generate_score_dat.py - High Score Table Generator & Inspector for VC83 Invaders
+Generates the initial 50-byte INVSCORE.DAT file seeded with WBB #1 at 10,000 points.
 """
 
 import os

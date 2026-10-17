@@ -1,6 +1,6 @@
 /*
  * SPDX-License-Identifier: MIT
- * VC83 Space Invaders Test Suite Header
+ * VC83 Invaders Test Suite Header
  * Based on vc83basic unit testing architecture
  */
 

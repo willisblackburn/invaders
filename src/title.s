@@ -10,7 +10,7 @@
 .segment "RODATA"
 
 str_title_header:
-        .asciiz "* SPACE INVADERS *"
+        .asciiz "* VC83 INVADERS *"
 str_score_adv_hdr:
         .asciiz "*SCORE ADVANCES*"
 str_hiscore_hdr:
@@ -47,7 +47,7 @@ str_game_over_cont:
         .asciiz "PRESS SPACE OR ESC TO CONTINUE"
 
 str_basic_prg:
-        .byte   "A:BASIC.PRG"
+        .byte   "B:START.PRG"
 
 .segment "CODE"
 
@@ -136,7 +136,7 @@ title_screen_init:
         ldx     #1
         jsr     draw_string_l0
 
-        ; Row 3: "* SPACE INVADERS *"
+        ; Row 3: "* VC83 INVADERS *"
         lda     #<str_title_header
         sta     ptr1
         lda     #>str_title_header

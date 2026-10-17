@@ -1,5 +1,5 @@
 ; ==============================================================================
-; src/highscore.s - High Scores Table Persistence & Sorting (D:INVSCORE.DAT)
+; src/highscore.s - High Scores Table Persistence & Sorting (INVSCORE.DAT)
 ; ==============================================================================
 
 .export highscore_init, highscore_load, highscore_save, highscore_check, highscore_insert
@@ -14,7 +14,7 @@ dec_buffer:             .res 8      ; 5 decimal digits + null terminator
 .segment "RODATA"
 
 score_filename:
-        .byte   "D:INVSCORE.DAT"
+        .byte   "INVSCORE.DAT"
 score_filename_len = 14
 
 default_hiscore_table:
@@ -67,7 +67,7 @@ highscore_init:
 
 ; ==============================================================================
 ; highscore_load
-; Read D:INVSCORE.DAT (50 bytes) via OS API ($E006, $E012, $E009).
+; Read INVSCORE.DAT (50 bytes) via OS API ($E006, $E012, $E009).
 ; Falls back to highscore_init on error or missing file.
 ; ==============================================================================
 highscore_load:
@@ -121,7 +121,7 @@ highscore_load:
 
 ; ==============================================================================
 ; highscore_save
-; Write hiscore_table (50 bytes) to D:INVSCORE.DAT via OS API.
+; Write hiscore_table (50 bytes) to INVSCORE.DAT via OS API.
 ; ==============================================================================
 highscore_save:
 .ifdef __TEST__
