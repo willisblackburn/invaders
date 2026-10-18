@@ -142,6 +142,48 @@ static void test_sound_tick_timer_decrement(void) {
     }
 }
 
+static void test_invader_explosion_sfx(void) {
+    volatile unsigned char *vcss = (volatile unsigned char *)0xC000;
+    volatile unsigned char *timbre3 = vcss + 0x80 + (3 * 32);
+    volatile unsigned char *voice7 = vcss + 0x40 + (7 * 8);
+    int i;
+    PRINT_TEST_NAME();
+
+    setup_sound();
+
+    /* Verify Timbre 3 (SFX_EXPLOSION) parameters */
+    TEST_ASSERT_EQ(timbre3[0], 0x20);  /* Osc 1: saw (2 << 4) */
+    TEST_ASSERT_EQ(timbre3[1], 240);   /* Osc 1 Attack */
+    TEST_ASSERT_EQ(timbre3[2], 128);   /* Osc 1 Decay */
+    TEST_ASSERT_EQ(timbre3[3], 192);   /* Osc 1 Sustain: 64 | auto-release (0x80) */
+    TEST_ASSERT_EQ(timbre3[4], 54);    /* Osc 1 Release */
+    TEST_ASSERT_EQ(timbre3[5], 0);     /* Osc 1 Level */
+    TEST_ASSERT_EQ(timbre3[6], 0);     /* Osc 2 Detune Lo */
+    TEST_ASSERT_EQ(timbre3[7], 0);     /* Osc 2 Detune Hi */
+    TEST_ASSERT_EQ(timbre3[8], 0);     /* Osc 2 Ctrl */
+    TEST_ASSERT_EQ(timbre3[9], 255);   /* Osc 2 Attack */
+    TEST_ASSERT_EQ(timbre3[10], 128);  /* Osc 2 Decay */
+    TEST_ASSERT_EQ(timbre3[11], 64);   /* Osc 2 Sustain */
+    TEST_ASSERT_EQ(timbre3[12], 128);  /* Osc 2 Release */
+    TEST_ASSERT_EQ(timbre3[13], 0);    /* Osc 2 Level */
+    TEST_ASSERT_EQ(timbre3[14], 0);    /* FM Depth */
+    TEST_ASSERT_EQ(timbre3[15], 0);    /* Feedback Depth */
+    TEST_ASSERT_EQ(timbre3[16], 40);   /* Noise Level */
+    TEST_ASSERT_EQ(timbre3[17], 64);   /* Ring Level */
+    TEST_ASSERT_EQ(timbre3[18], 0x1C); /* Options: Osc 2 octave +1 (0x10) | Ring<-Noise (0x08) | Noise<-Osc 2 (0x04) */
+    for (i = 19; i < 32; ++i) {
+        TEST_ASSERT_EQ(timbre3[i], 0);
+    }
+
+    /* Trigger invader explosion and verify Voice 7 plays C4 (1429 = 0x0595) at L/R 127 */
+    sfx_play_invader_explosion();
+    TEST_ASSERT_EQ(voice7[0], 0x95); /* V_PITCH_LO (<1429) */
+    TEST_ASSERT_EQ(voice7[1], 0x05); /* V_PITCH_HI (>1429) */
+    TEST_ASSERT_EQ(voice7[3], 127);  /* V_VELOCITY */
+    TEST_ASSERT_EQ(voice7[4], 127);  /* V_LEFT_LVL */
+    TEST_ASSERT_EQ(voice7[5], 127);  /* V_RIGHT_LVL */
+}
+
 int main(void) {
     fprintf(stderr, "=== Running Subsystem 6: Sound Tests ===\n");
 
@@ -151,6 +193,7 @@ int main(void) {
     test_laser_sfx_trigger();
     test_ufo_warble_start_stop();
     test_sound_tick_timer_decrement();
+    test_invader_explosion_sfx();
 
     fprintf(stderr, "=== Subsystem 6: Sound Tests Complete ===\n");
     return 0;

@@ -56,7 +56,7 @@ T_FM_DEPTH          = 14        ; FM depth (64 = 1.0 cycle)
 T_FEEDBACK_DEPTH    = 15        ; Osc 2 self feedback depth
 T_NOISE_LEVEL       = 16        ; 17-bit LFSR noise volume (0-127)
 T_RING_LEVEL        = 17        ; Ring modulator volume (0-127)
-T_OPTIONS           = 18        ; Bit 0: Sync, Bit 1: EG2 Cyc, Bits 7:4: Octave
+T_OPTIONS           = 18        ; Bit 0: Sync, Bit 1: EG2 Cyc, Bit 2: Noise<-Osc2, Bit 3: Ring<-Noise, Bits 7:4: Octave
 T_FILTER_MODE       = 19        ; Bit 7: En, Bit 6: Stage 2, Bits 2:0: Type (0=LPF)
 T_FILTER_CUTOFF     = 20        ; Chamberlin cutoff frequency (0-237)
 T_FILTER_RES        = 21        ; Filter resonance damping (0-255)

@@ -131,12 +131,12 @@ sound_init:
         sta     VCSS_VOICE_BASE + (6 * VOICE_STRIDE) + V_LEFT_LVL
         sta     VCSS_VOICE_BASE + (6 * VOICE_STRIDE) + V_RIGHT_LVL
 
-        ; Voice 7: Explosions (Timbre 3, Pure Noise Two-Stage Blast + Rumble)
+        ; Voice 7: Explosions (Timbre 3)
         lda     #TIMBRE_EXPLOSION
         sta     VCSS_VOICE_BASE + (7 * VOICE_STRIDE) + V_STYLE
-        lda     #<40
+        lda     #<NOTE_C4
         sta     VCSS_VOICE_BASE + (7 * VOICE_STRIDE) + V_PITCH_LO
-        lda     #>40
+        lda     #>NOTE_C4
         sta     VCSS_VOICE_BASE + (7 * VOICE_STRIDE) + V_PITCH_HI
         lda     #127
         sta     VCSS_VOICE_BASE + (7 * VOICE_STRIDE) + V_LEFT_LVL
@@ -431,7 +431,7 @@ sfx_play_ufo_stop  = sfx_stop_ufo
 
 ; ------------------------------------------------------------------------------
 ; Public Entry: sfx_play_invader_explosion
-; Triggers pure-noise two-stage blast + rumble explosion on Voice 7 (Timbre 3).
+; Triggers invader explosion sound on Voice 7 (Timbre 3) at note C4.
 ; ------------------------------------------------------------------------------
 sfx_play_invader_explosion:
         ; Do not interrupt active player tank explosion
@@ -442,10 +442,11 @@ sfx_play_invader_explosion:
         lda     #BANK_VCSS
         sta     BANK_SELECT_C
 
-        lda     #<40
+        lda     #<NOTE_C4
         sta     VCSS_VOICE_BASE + (7 * VOICE_STRIDE) + V_PITCH_LO
-        stz     VCSS_VOICE_BASE + (7 * VOICE_STRIDE) + V_PITCH_HI
-        lda     #105
+        lda     #>NOTE_C4
+        sta     VCSS_VOICE_BASE + (7 * VOICE_STRIDE) + V_PITCH_HI
+        lda     #127
         sta     VCSS_VOICE_BASE + (7 * VOICE_STRIDE) + V_LEFT_LVL
         sta     VCSS_VOICE_BASE + (7 * VOICE_STRIDE) + V_RIGHT_LVL
 
@@ -599,12 +600,30 @@ timbre_march_data:
 
 ; -----------------------------------------------------------------------------
 ; Timbre 3: SFX_EXPLOSION ($C0E0)
-; Pure 17-bit LFSR noise with two-stage blast/rumble EG1 and low LPF cutoff
+; Osc 1 saw (ADSR 240,128,64,54 + auto-release), Osc 2 octave +1 (ADSR 255,128,64,128),
+; Noise level 40 driven from Osc 2, Ring level 64; all other settings 0.
 ; -----------------------------------------------------------------------------
-        .byte   0, 255, 107, 192, 52, 0, 0, 0
-        .byte   0, 255, 107, 188, 52, 0, 0, 0
-        .byte   127, 0, 0, 192, 65, 130, 115, 0
-        .byte   0, 0, 116, 20, 0, 0, 0, 0
+        .byte   (WAVE_SAW << 4) | 0         ; +0:  OSC1_CTRL (Saw, shape 0)
+        .byte   240                         ; +1:  OSC1_ATTACK
+        .byte   128                         ; +2:  OSC1_DECAY
+        .byte   $80 | 64                    ; +3:  OSC1_SUSTAIN (Auto-release on, 64)
+        .byte   54                          ; +4:  OSC1_RELEASE
+        .byte   0                           ; +5:  OSC1_LEVEL
+        .byte   0                           ; +6:  OSC2_DETUNE_LO
+        .byte   0                           ; +7:  OSC2_DETUNE_HI
+        .byte   0                           ; +8:  OSC2_CTRL
+        .byte   255                         ; +9:  OSC2_ATTACK
+        .byte   128                         ; +10: OSC2_DECAY
+        .byte   64                          ; +11: OSC2_SUSTAIN
+        .byte   128                         ; +12: OSC2_RELEASE
+        .byte   0                           ; +13: OSC2_LEVEL
+        .byte   0                           ; +14: FM_DEPTH
+        .byte   0                           ; +15: FEEDBACK_DEPTH
+        .byte   40                          ; +16: NOISE_LEVEL
+        .byte   64                          ; +17: RING_LEVEL
+        .byte   (1 << 4) | $08 | $04        ; +18: OPTIONS (Osc 2 octave +1, ring<-noise, noise<-Osc 2)
+        .byte   0, 0, 0, 0, 0               ; +19..23: FILTER_MODE..EG2_DEST_MASK
+        .byte   0, 0, 0, 0, 0, 0, 0, 0      ; +24..31: MOD_ROUTE1..MOD_DEPTH4
 
 ; -----------------------------------------------------------------------------
 ; Alternate Timbre 1 Patch: SFX_UFO ($C0A0 while UFO is on screen)
