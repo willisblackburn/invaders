@@ -343,7 +343,7 @@ _install_os_stubs:
         lda     os_stub_table, x
         sta     $E000, x
         inx
-        cpx     #(9 * 3)
+        cpx     #(12 * 3)
         bne     @loop
         rts
 
@@ -362,6 +362,9 @@ os_stub_table:
         jmp     stub_os_handler         ; $E012 API_READ
         jmp     stub_os_handler         ; $E015 API_WRITE
         jmp     stub_os_handler         ; $E018 API_STATUS
+        jmp     stub_os_handler         ; $E01B API_XIO
+        jmp     stub_os_handler         ; $E01E API_DEVADD
+        jmp     stub_os_handler         ; $E021 API_LOAD
 
 .export _reset_mock_environment
 _reset_mock_environment:

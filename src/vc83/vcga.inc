@@ -1,7 +1,54 @@
 ; ==============================================================================
-; src/vcga.inc - VC83 Graphics Array (VCGA 2.0) Equates
+; vc83/vcga.inc - VC83 Graphics Array (VCGA 2.0) & Memory Banking Equates
 ; Mapped into CPU Window D ($D000-$DFFF) when BANK_SELECT_D = $B0
 ; ==============================================================================
+
+; --- VC83 Memory Banking Constants ---
+BANK_SHIELDS        = $81           ; Layer 1 VRAM ($81000-$81FFF) -> Window A ($A000)
+BANK_INVADERS_1     = $82           ; Layer 2 VRAM Start ($82000)
+BANK_INVADERS_2     = $83
+BANK_STARFIELD_1    = $88           ; Layer 3 VRAM Start ($88000)
+BANK_STARFIELD_2    = $89
+BANK_CHARSET        = $A2           ; Custom Arcade Font & UI Tiles ($A2000)
+BANK_SPRITES        = $A3           ; Hardware Sprite Tiles 128..255 ($A3000)
+BANK_VCGA           = $B0           ; VCGA Registers & Palettes ($B0000) -> Window D ($D000)
+BANK_VCSS           = $C0           ; VCSS Sound Registers ($C0000) -> Window C ($C000)
+BANK_KEYBOARD       = $E0           ; Hardware Keyboard Matrix ($E0000) -> Window D ($D000)
+
+SHIELD_BUF_BASE     = $A000         ; Shield 2bpp bitmap mapped into Window A
+
+; --- Screen & Layer Geometry ---
+ACTIVE_X            = 40            ; 720x480 active area X offset
+ACTIVE_Y            = 40            ; 720x480 active area Y offset
+STRETCH_2X          = $05           ; 2x Horizontal (1) | 2x Vertical (1 << 2)
+
+; --- Layer 0: HUD Tilemap (40x25, 4bpp, Bank $A2) ---
+L0_VRAM_OFFSET      = $0000         ; $80:0000 (1,000 bytes)
+L0_BYTE_STRIDE      = 40
+
+; --- Layer 1: Bunker Shields (320x32, 2bpp, Y=144..175) ---
+L1_VRAM_OFFSET      = $1000         ; $80:1000 ($81000, 2,560 bytes)
+L1_BYTE_STRIDE      = 80            ; 320 pixels / 4 pixels per byte
+L1_LOGICAL_Y        = 144
+L1_LOGICAL_H        = 32
+
+; --- Layer 2: Invader Fleet Playfield (320x152, 4bpp, Y=28..179) ---
+L2_VRAM_OFFSET      = $2000         ; $80:2000 ($82000, 24,320 bytes)
+L2_BYTE_STRIDE      = 160           ; 320 pixels / 2 pixels per byte
+L2_LOGICAL_Y        = 28
+L2_LOGICAL_H        = 152
+
+; --- Layer 3: Twinkling Starfield (320x200, 4bpp) ---
+L3_VRAM_OFFSET      = $8000         ; $80:8000 ($88000, 32,000 bytes)
+L3_BYTE_STRIDE      = 160
+
+; --- Hardware Sprite Assignments (VCGA 2.0) ---
+SPRITE_TANK_ROOT    = 0             ; Sprites 0..3 (Group 0, Melded 16x16)
+SPRITE_UFO_ROOT     = 4             ; Sprites 4..7 (Group 1, Melded 16x16)
+SPRITE_PLAYER_MISSILE = 8           ; Sprite 8 (8x8)
+SPRITE_INV_MISSILE0 = 9             ; Sprite 9 (8x8)
+SPRITE_INV_MISSILE1 = 10            ; Sprite 10 (8x8)
+SPRITE_INV_MISSILE2 = 11            ; Sprite 11 (8x8)
 
 VCGA_BASE           = $D000
 
@@ -45,14 +92,15 @@ STRETCH_H_1X        = (0 << 2)
 STRETCH_H_2X        = (1 << 2)
 STRETCH_H_4X        = (2 << 2)
 
-; --- VCGA Global Registers ($D080-$D089) ---
+; --- VCGA Global Registers ($D080-$D08A) ---
 VCGA_BG_PALETTE     = VCGA_BASE + $80   ; Background palette (0-3)
 VCGA_BG_COLOR       = VCGA_BASE + $81   ; Background color index (0-255)
-VCGA_IRQ_CTRL       = VCGA_BASE + $82   ; Bit 0: IRQ enable (access clears IRQ)
-VCGA_IRQ_LINE       = VCGA_BASE + $83   ; 16-bit signed raster scanline
+VCGA_FRAME_CNT      = VCGA_BASE + $82   ; 24-bit hardware frame counter (LE, $82-$84)
 VCGA_SPRITE_LAYER   = VCGA_BASE + $85   ; Sprite group layer depth slotting
 VCGA_SPRITE_MELD    = VCGA_BASE + $86   ; 8-bit bitmask enabling 2x2 sprite melding
-VCGA_FRAME_CNT      = VCGA_BASE + $87   ; 24-bit hardware frame counter (LE)
+VCGA_IRQ_CTRL       = VCGA_BASE + $87   ; Bit 0: scanline IRQ enable
+VCGA_IRQ_STATUS     = VCGA_BASE + $88   ; Bit 0: scanline IRQ status (write 1 to clear)
+VCGA_IRQ_LINE       = VCGA_BASE + $89   ; 16-bit signed raster scanline ($89-$8A)
 
 ; --- Hardware Sprite Registers ($D100-$D1FF) ---
 VCGA_SPRITE_BASE    = VCGA_BASE + $100  ; Sprites 0-31 (8 bytes each)

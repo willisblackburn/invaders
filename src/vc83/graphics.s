@@ -1,23 +1,11 @@
 ; ==============================================================================
-; src/graphics.s - VCGA Layer Configuration & Display Management
+; vc83/graphics.s - VCGA Layer Configuration & Display Management
 ; ==============================================================================
 
 .export graphics_init, graphics_update_starfield, blit_invader
 .export graphics_clear_layer2, update_player_sprite, update_ufo_sprite, update_missile_sprites
-.export draw_string_l0
-
-; Zero-page local scratch within graphics module
-star_twinkle_phase:     .byte 0
-star_twinkle_timer:     .byte 0
-lfsr_state:             .word $ACE1
-
-; Initial HUD Text Strings (null-terminated)
-str_score1:             .asciiz "SCORE<1>"
-str_hiscore:            .asciiz "HI-SCORE"
-str_score2:             .asciiz "SCORE<2>"
-str_zeros:              .asciiz "0000"
-str_lives:              .byte   "3 ", TILE_MINI_TANK, " ", TILE_MINI_TANK, "       ", 0
-str_credit:             .asciiz "CREDIT 00"
+.export draw_string_l0, draw_char_l0, clear_l0_rows
+.export graphics_hide_gameplay, graphics_show_gameplay
 
 ; Invader missile sprite base offset table
 im_sprite_table:
@@ -29,6 +17,16 @@ im_sprite_table:
 ; graphics_init - Full VCGA Graphics Subsystem Initialization
 ; ==============================================================================
 graphics_init:
+        ; Initialize starfield LFSR and twinkle state in BSS
+        stz     star_twinkle_phase
+        stz     star_twinkle_timer
+        lda     #<$ACE1
+        sta     lfsr_state
+        lda     #>$ACE1
+        sta     lfsr_state+1
+        lda     #INITIAL_LIVES
+        sta     player_lives
+
         ; 1. Setup CPU Memory Banking Windows
         lda     #BANK_SHIELDS       ; $81 -> Window A ($A000-$AFFF: Shields VRAM $81000)
         sta     BANK_SELECT_A
@@ -160,13 +158,7 @@ graphics_init:
         jsr     draw_string_l0
 
         ; Row 24: Lives Mini-tanks (Col 1), CREDIT 00 (Col 28)
-        lda     #<str_lives
-        sta     ptr1
-        lda     #>str_lives
-        sta     ptr1+1
-        lda     #1
-        ldx     #24
-        jsr     draw_string_l0
+        jsr     hud_update_lives
 
         lda     #<str_credit
         sta     ptr1
@@ -385,63 +377,6 @@ graphics_init:
         rts
 
 ; ==============================================================================
-; graphics_init_invaders - Initialize 55 Invader Positions and Blit to Layer 2
-; ==============================================================================
-graphics_init_invaders:
-        jsr     graphics_clear_layer2
-        ldx     #0                      ; Invader index (0..54)
-        lda     invader_origin_y        ; Starting Row Y (dynamic)
-        sta     tmp2                    ; Current Row Y
-        lda     #0                      ; Row counter (0..4)
-        sta     loop_cnt
-
-@row_loop:
-        ldy     #0                      ; Column counter (0..10)
-        lda     #74                     ; Starting Col X (centers 172px fleet on 320px screen)
-        sta     tmp1                    ; Current Col X
-
-@col_loop:
-        lda     tmp1
-        sta     invader_pos_x, x
-        stz     invader_pos_x_hi, x
-        lda     tmp2
-        sta     invader_pos_y, x
-
-        ; Blit this invader: A = index, X = frame 0, Y = draw (0)
-        phx
-        phy
-        txa                             ; A = invader index (0..54)
-        ldx     #0                      ; Frame 0
-        ldy     #0                      ; Draw (0)
-        jsr     blit_invader
-        ply
-        plx
-
-        ; Next column: X += 16
-        clc
-        lda     tmp1
-        adc     #16
-        sta     tmp1
-
-        inx                             ; Next invader index
-        iny
-        cpy     #11
-        bne     @col_loop
-
-        ; Next row: Y += 16
-        clc
-        lda     tmp2
-        adc     #16
-        sta     tmp2
-
-        inc     loop_cnt
-        lda     loop_cnt
-        cmp     #5
-        bne     @row_loop
-
-        rts
-
-; ==============================================================================
 ; draw_string_l0 - Render Null-Terminated ASCII String to Layer 0 HUD Tilemap
 ; Inputs: A = Column (0..39), X = Row (0..24), ptr1 = String Address
 ; ==============================================================================
@@ -473,6 +408,83 @@ draw_string_l0:
         iny
         bne     @str_loop
 @str_done:
+        rts
+
+; ==============================================================================
+; draw_char_l0
+; Render single character tile to Layer 0 at Column X (0..39), Row Y (0..24)
+; Inputs: A = Character / Tile index, X = Column, Y = Row
+; ==============================================================================
+draw_char_l0:
+        pha
+        tya
+        sta     MUL_A
+        stz     MUL_A+1
+        lda     #40
+        sta     MUL_B
+        stz     MUL_B+1
+        txa
+        sta     MUL_C
+        stz     MUL_C+1
+        stz     MUL_C+2
+        sta     MUL_TO_DST
+        lda     #$80
+        sta     DST_ADDR+2
+        pla
+        sta     DST_DATA
+        rts
+
+; ==============================================================================
+; clear_l0_rows
+; Clear Layer 0 rows A to X (inclusive) with TILE_SPACE ($20)
+; Inputs: A = start row (0..24), X = end row (0..24)
+; ==============================================================================
+clear_l0_rows:
+        sta     scratch_byte            ; Save start_row
+        sta     MUL_A
+        stz     MUL_A+1
+        lda     #40
+        sta     MUL_B
+        stz     MUL_B+1
+        stz     MUL_C
+        stz     MUL_C+1
+        stz     MUL_C+2
+        sta     MUL_TO_DST              ; DST_ADDR = start_row * 40
+        lda     #$80                    ; Segment $80 (VRAM)
+        sta     DST_ADDR+2
+
+        lda     #1
+        sta     DST_STEP
+        stz     DST_STEP+1
+
+        ; Count = (end_row - start_row + 1) * 40
+        txa                             ; A = end_row
+        sec
+        sbc     scratch_byte            ; A = end_row - start_row
+        inc                             ; A = end_row - start_row + 1
+        sta     MUL_A
+        stz     MUL_A+1
+        lda     #40
+        sta     MUL_B
+        stz     MUL_B+1
+        stz     MUL_C
+        stz     MUL_C+1
+        stz     MUL_C+2
+        lda     MUL_RESULT
+        sta     tmp1
+        lda     MUL_RESULT+1
+        sta     tmp1+1
+
+        ldx     #TILE_SPACE             ; X = $20 (Preserved across loop iterations!)
+@clear_loop:
+        stx     DST_DATA_INC            ; Write TILE_SPACE to VRAM via Bus Accelerator
+        lda     tmp1
+        bne     :+
+        dec     tmp1+1
+:       dec     tmp1
+        lda     tmp1
+        ora     tmp1+1
+        bne     @clear_loop
         rts
 
 ; ==============================================================================

@@ -10,12 +10,13 @@ TEST_TARGET = sim6502
 CFG_FILE = sim6502.cfg
 
 SRC_DIR = ../src
+VC83_DIR = ../src/vc83
 ASSETS_DIR = ../build/assets
 BUILD_TESTS_DIR = ../build/tests
 PYTHON ?= python3
 
 CFLAGS = --cpu $(CPU) -t $(TEST_TARGET) -C $(CFG_FILE) -I .
-ASMFLAGS = --cpu $(CPU) -t $(TEST_TARGET) -C $(CFG_FILE) --asm-include-dir $(SRC_DIR) --asm-include-dir $(ASSETS_DIR) --asm-include-dir .
+ASMFLAGS = --cpu $(CPU) -t $(TEST_TARGET) -C $(CFG_FILE) --asm-include-dir $(SRC_DIR) --asm-include-dir $(VC83_DIR) --asm-include-dir $(ASSETS_DIR) --asm-include-dir .
 
 TESTS = invaders_engine_test \
         collisions_test \
@@ -53,7 +54,7 @@ $(ASSETS_DIR)/invaders_bitmaps.inc: ../tools/generate_assets.py $(wildcard ../as
 	@mkdir -p $(ASSETS_DIR)
 	$(PYTHON) ../tools/generate_assets.py --outdir $(ASSETS_DIR) --assets-dir ../assets
 
-$(BUILD_TESTS_DIR)/invaders_tests.o: invaders_tests.s c_wrappers.s $(wildcard $(SRC_DIR)/*.s) $(wildcard $(SRC_DIR)/*.inc) $(ASSETS_DIR)/invaders_bitmaps.inc
+$(BUILD_TESTS_DIR)/invaders_tests.o: invaders_tests.s c_wrappers.s $(wildcard $(SRC_DIR)/*.s) $(wildcard $(SRC_DIR)/*.inc) $(wildcard $(VC83_DIR)/*.s) $(wildcard $(VC83_DIR)/*.inc) $(ASSETS_DIR)/invaders_bitmaps.inc
 	@mkdir -p $(@D)
 	$(CL65) -c $(ASMFLAGS) -o $@ $<
 

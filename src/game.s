@@ -19,13 +19,8 @@ game_boot:
         stz     game_state
 
 game_main_loop:
-        ; 1. Wait for VBLANK synchronization via VCGA frame counter
-        lda     #BANK_VCGA
-        sta     BANK_SELECT_D
-        lda     VCGA_FRAME_CNT
-@vblank_wait:
-        cmp     VCGA_FRAME_CNT
-        beq     @vblank_wait
+        ; 1. Wait for VBLANK synchronization via platform HAL
+        jsr     hal_wait_vblank
 
         inc     game_frame_cnt
         bne     :+
@@ -54,11 +49,9 @@ game_main_loop:
         ; ----------------------------------------------------------------------
         ; State 1: Active Gameplay
         ; ----------------------------------------------------------------------
-        ; Poll ESC key (Key 1 -> $D086 bit 1) to return to Title
-        lda     #BANK_KEYBOARD
-        sta     BANK_SELECT_D
-        lda     $D086
-        and     #$02
+        ; Poll ESC key via platform HAL to return to Title
+        jsr     hal_read_input
+        and     #INPUT_ESC
         beq     @no_esc_game
 
         ; Return to Title Screen
@@ -67,13 +60,9 @@ game_main_loop:
         stz     ufo_active
         jsr     update_ufo_sprite
         jsr     title_screen_init
-        lda     #BANK_VCGA
-        sta     BANK_SELECT_D
         jmp     game_main_loop
 
 @no_esc_game:
-        lda     #BANK_VCGA
-        sta     BANK_SELECT_D
 
         ; Update gameplay subsystems
         jsr     player_read_controls
@@ -211,14 +200,14 @@ game_start_playing:
         sta     game_state
 
 .ifndef __TEST__
-        ; Show gameplay bitmap layers (Layer 1 Shields & Layer 2 Invaders)
-        jsr     graphics_show_gameplay
-        jsr     update_player_sprite
-
-        ; Clear title screen rows 2..23
+        ; Clear title screen rows 2..23 before showing gameplay layers
         lda     #2
         ldx     #23
         jsr     clear_l0_rows
+
+        ; Show gameplay bitmap/tile layers (Layer 1 Shields & Layer 2 Invaders)
+        jsr     graphics_show_gameplay
+        jsr     update_player_sprite
 
         ; Redraw gameplay HUD
         jsr     hud_redraw_gameplay

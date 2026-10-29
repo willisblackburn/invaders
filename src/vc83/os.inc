@@ -42,9 +42,13 @@ API_READLINE        = $E02A     ; Read line from channel
 
 ; --- File Open Modes ---
 OPEN_READ           = 0         ; Read data
-OPEN_WRITE          = 1         ; Write data
+OPEN_CREATE         = 1         ; Create and open for read/write
 OPEN_READ_WRITE     = 2         ; Read/write
 OPEN_APPEND         = 3         ; Append data
+
+; --- Extended I/O (XIO) Commands ---
+XIO_SEEK            = $01       ; Set 24-bit file position
+XIO_TELL            = $02       ; Get 24-bit file position
 
 ; --- OS Error Codes ---
 ERR_ARGUMENT        = $01       ; Argument out of range

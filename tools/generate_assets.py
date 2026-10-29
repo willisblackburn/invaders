@@ -796,6 +796,169 @@ def pack_planar_tiles():
 
     return bank4 + bank5, bank6 + bank7
 
+def rgb555_to_pico_bytes(w):
+    r4 = (w >> 11) & 0x0F
+    g4 = (w >> 6) & 0x0F
+    b4 = (w >> 1) & 0x0F
+    return (r4, (g4 << 4) | b4)
+
+def pack_linear_4bpp_tile(tile_64):
+    out = []
+    for y in range(8):
+        for b in range(4):
+            hi = tile_64[y * 8 + b * 2] & 0x0F
+            lo = tile_64[y * 8 + b * 2 + 1] & 0x0F
+            out.append((hi << 4) | lo)
+    return out
+
+def format_byte_rows(byte_list, per_line=16):
+    lines = []
+    for i in range(0, len(byte_list), per_line):
+        chunk = byte_list[i:i + per_line]
+        lines.append("        .byte   " + ", ".join(f"${b:02X}" for b in chunk))
+    return lines
+
+def write_ac6502_assets_inc(ac_inc_path, inv_pixels_2d, spr_pixels_2d, p2_words, p3_words):
+    """
+    Generates build/assets/ac6502_assets.inc containing PICOVDP 12-bit palettes,
+    starfield twinkle tables, linear 4bpp font/HUD tiles (16..95), and TMS9918
+    16x16 4bpp sprite patterns for Invaders, Tank, UFO, and Missiles.
+    """
+    p0_words = [
+        rgb555_word(0, 0, 0),       # 0: Transparent Black
+        rgb555_word(31, 31, 31),    # 1: Pure White
+        rgb555_word(31, 31, 0),     # 2: Arcade Yellow
+        rgb555_word(0, 31, 0),      # 3: Arcade Green
+        rgb555_word(31, 0, 0),      # 4: Arcade Red
+        rgb555_word(0, 31, 31),     # 5: Bright Cyan
+        rgb555_word(31, 0, 31),     # 6: Magenta
+        rgb555_word(8, 8, 8),       # 7: Dark Gray Drop Shadow
+        rgb555_word(14, 14, 14),    # 8: Medium Gray Shadow
+        rgb555_word(31, 16, 0),     # 9: Orange
+        rgb555_word(15, 31, 10),    # 10: Lime Highlight
+        rgb555_word(31, 20, 15),    # 11: Peach
+        rgb555_word(18, 18, 28),    # 12: Light Slate
+        rgb555_word(24, 16, 31),    # 13: Lavender
+        rgb555_word(31, 26, 8),     # 14: Warm Gold
+        rgb555_word(31, 31, 31),    # 15: Bright White Highlight
+    ]
+    p1_stars_words = [
+        rgb555_word(0, 0, 0),       # 0: Deep Space Black
+        rgb555_word(20, 20, 20),    # 1: Dim White Star
+        rgb555_word(26, 26, 26),    # 2: Medium White Star
+        rgb555_word(31, 31, 31),    # 3: Brilliant White Star
+        rgb555_word(10, 16, 28),    # 4: Dim Blue Star
+        rgb555_word(15, 24, 31),    # 5: Bright Cyan Star
+        rgb555_word(18, 14, 31),    # 6: Blue-Violet Star
+        rgb555_word(24, 24, 8),     # 7: Dim Yellow Star
+        rgb555_word(31, 31, 12),    # 8: Golden Star
+        rgb555_word(31, 22, 6),     # 9: Amber Star
+        rgb555_word(24, 8, 8),      # 10: Dim Red Dwarf
+        rgb555_word(31, 12, 10),    # 11: Red Giant
+        rgb555_word(31, 16, 6),     # 12: Orange Star
+        rgb555_word(16, 8, 24),     # 13: Dim Violet Star
+        rgb555_word(26, 12, 31),    # 14: Radiant Magenta Star
+        rgb555_word(31, 31, 28),    # 15: Diamond White Star
+    ]
+    p4_shields_words = [
+        rgb555_word(0, 0, 0),       # 0: Transparent
+        rgb555_word(0, 14, 0),      # 1: Dark Green Shadow
+        rgb555_word(0, 31, 0),      # 2: Classic Arcade Green
+        rgb555_word(16, 31, 0),     # 3: Highlight Lime Green
+    ] + [0] * 12
+
+    pal_bytes = []
+    for subpal in [p0_words, p1_stars_words, p2_words[:16], p3_words[:16], p4_shields_words]:
+        for w in subpal:
+            b0, b1 = rgb555_to_pico_bytes(w)
+            pal_bytes.extend([b0, b1])
+
+    twinkle_tables = [
+        ("star_twinkle_white_pico", [
+            0x1082, 0x2104, 0x3186, 0x4208, 0x528A, 0x630C, 0x738E, 0x7FFF,
+            0x738E, 0x630C, 0x528A, 0x4208, 0x3186, 0x2104, 0x1082, 0x0841
+        ]),
+        ("star_twinkle_cyan_pico", [
+            0x0088, 0x0110, 0x0198, 0x0220, 0x02A8, 0x0330, 0x03B8, 0x03FF,
+            0x03B8, 0x0330, 0x02A8, 0x0220, 0x0198, 0x0110, 0x0088, 0x0044
+        ]),
+        ("star_twinkle_yellow_pico", [
+            0x1080, 0x2100, 0x3180, 0x4200, 0x5280, 0x6300, 0x7380, 0x7FE0,
+            0x7380, 0x6300, 0x5280, 0x4200, 0x3180, 0x2100, 0x1080, 0x0840
+        ]),
+        ("star_twinkle_red_pico", [
+            0x1000, 0x2000, 0x3000, 0x4000, 0x5000, 0x6000, 0x7000, 0x7C00,
+            0x7000, 0x6000, 0x5000, 0x4000, 0x3000, 0x2000, 0x1000, 0x0800
+        ]),
+    ]
+
+    # Font & HUD tiles 16..95 (80 tiles * 32 bytes = 2560 bytes)
+    font_bytes = []
+    for t in range(16, 96):
+        font_bytes.extend(pack_linear_4bpp_tile(tiles_pixels[t]))
+
+    # Invader & Explosion 16x16 top-half sprites (9 frames * 64 bytes: TL 32B + TR 32B)
+    inv_spr_bytes = []
+    for f_idx in range(9):
+        y_base = f_idx * 8
+        tl = [0] * 64
+        tr = [0] * 64
+        for y in range(8):
+            row = inv_pixels_2d[y_base + y]
+            for x in range(8):
+                tl[y * 8 + x] = row[x] & 0x0F
+            for x in range(4):
+                tr[y * 8 + x] = row[8 + x] & 0x0F
+        inv_spr_bytes.extend(pack_linear_4bpp_tile(tl))
+        inv_spr_bytes.extend(pack_linear_4bpp_tile(tr))
+
+    # Tank & UFO 16x16 sprites in TMS9918 order: TL (128/132), BL (130/134), TR (129/133), BR (131/135)
+    tank_ufo_bytes = []
+    for base_t in (128, 132):
+        for q_t in (base_t + 0, base_t + 2, base_t + 1, base_t + 3):
+            tank_ufo_bytes.extend(pack_linear_4bpp_tile(tiles_pixels[q_t]))
+
+    # Missile 8x8 TL tiles (tiles 136..145 = 10 tiles * 32 bytes = 320 bytes)
+    missile_bytes = []
+    for t in range(136, 146):
+        missile_bytes.extend(pack_linear_4bpp_tile(tiles_pixels[t]))
+
+    lines = [
+        "; Auto-generated by tools/generate_assets.py for AC6502 PICOVDP",
+        "",
+        "ac6502_palettes_data:",
+    ]
+    lines.extend(format_byte_rows(pal_bytes, 16))
+    lines.append("")
+
+    for label, words in twinkle_tables:
+        lines.append(f"{label}:")
+        t_bytes = []
+        for w in words:
+            b0, b1 = rgb555_to_pico_bytes(w)
+            t_bytes.extend([b0, b1])
+        lines.extend(format_byte_rows(t_bytes, 16))
+        lines.append("")
+
+    lines.append("ac6502_font_tiles:")
+    lines.extend(format_byte_rows(font_bytes, 16))
+    lines.append("")
+
+    lines.append("ac6502_invader_sprites:")
+    lines.extend(format_byte_rows(inv_spr_bytes, 16))
+    lines.append("")
+
+    lines.append("ac6502_tank_ufo_sprites:")
+    lines.extend(format_byte_rows(tank_ufo_bytes, 16))
+    lines.append("")
+
+    lines.append("ac6502_missile_sprites:")
+    lines.extend(format_byte_rows(missile_bytes, 16))
+    lines.append("")
+
+    with open(ac_inc_path, "w") as f:
+        f.write("\n".join(lines))
+
 def main():
     parser = argparse.ArgumentParser(description="Generate VC83 Invaders assets from indexed PNGs")
     parser.add_argument("--outdir", required=True, help="Directory to save generated asset binaries")
@@ -848,6 +1011,10 @@ def main():
     with open(tiles_path, "wb") as f:
         f.write(tiles_bin)
     print(f"  [+] Sprites: {tiles_path} ({len(tiles_bin)} bytes)")
+
+    ac_inc_path = os.path.join(args.outdir, "ac6502_assets.inc")
+    write_ac6502_assets_inc(ac_inc_path, inv_pixels, spr_pixels, p2_words, p3_words)
+    print(f"  [+] AC6502 PICOVDP Assets ASM: {ac_inc_path}")
 
 if __name__ == "__main__":
     main()

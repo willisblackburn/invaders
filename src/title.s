@@ -5,12 +5,24 @@
 .export title_screen_init, title_screen_update
 .export initials_screen_init, initials_screen_update
 .export game_over_init, game_over_update
-.export clear_l0_rows, hud_redraw_gameplay, draw_char_l0, hud_update_lives
+.export hud_redraw_gameplay, hud_update_lives, hud_update_score
+.export str_score1, str_hiscore, str_score2, str_zeros, str_credit
 
 .segment "RODATA"
 
+str_score1:             .asciiz "SCORE<1>"
+str_hiscore:            .asciiz "HI-SCORE"
+str_score2:             .asciiz "SCORE<2>"
+str_zeros:              .asciiz "0000"
+str_credit:             .asciiz "CREDIT 00"
+
+.ifdef __AC6502__
+str_title_header:
+        .asciiz "* SPACE INVADERS *"
+.else
 str_title_header:
         .asciiz "* VC83 INVADERS *"
+.endif
 str_score_adv_hdr:
         .asciiz "*SCORE ADVANCES*"
 str_hiscore_hdr:
@@ -29,8 +41,13 @@ str_press_space:
         .asciiz "PRESS SPACE TO PLAY"
 str_spaces_19:
         .asciiz "                   "
+.ifdef __AC6502__
+str_esc_exit:
+        .asciiz "ESC TO RESET SYSTEM"
+.else
 str_esc_exit:
         .asciiz "ESC TO EXIT TO BASIC"
+.endif
 
 str_great_score:
         .asciiz "GREAT SCORE: "
@@ -45,9 +62,6 @@ str_game_over:
         .asciiz "   GAME OVER   "
 str_game_over_cont:
         .asciiz "PRESS SPACE OR ESC TO CONTINUE"
-
-str_basic_prg:
-        .byte   "B:START.PRG"
 
 .segment "CODE"
 
@@ -372,18 +386,16 @@ title_screen_update:
         jsr     draw_string_l0
 .endif
 
-        ; Poll Hardware Keyboard
-        lda     #BANK_KEYBOARD
-        sta     BANK_SELECT_D
+        ; Poll Input via Platform HAL
+        jsr     hal_read_input
+        pha
 
-        ; 1. Check Space: Reg $D08B bit 5
-        lda     $D08B
-        and     #$20
+        ; 1. Check Space / Fire
+        and     #INPUT_FIRE
         beq     @check_esc
 
         ; Space pressed: start active game
-        lda     #BANK_VCGA
-        sta     BANK_SELECT_D
+        pla
         jsr     game_start_playing
         rts
 
@@ -392,58 +404,21 @@ title_screen_update:
         lda     key_debounce
         beq     :+
         dec     key_debounce
-        bra     @no_key
+        pla
+        rts
 :
-        ; 2. Check ESC: Reg $D086 bit 1
-        lda     $D086
-        and     #$02
+        ; 2. Check ESC
+        pla
+        and     #INPUT_ESC
         beq     @no_key
 
-        ; ESC pressed on Title: reload BASIC
-        lda     #BANK_VCGA
-        sta     BANK_SELECT_D
+        ; ESC pressed on Title: exit to system / BASIC
 .ifndef __TEST__
-        ; Silence all VCSS voices
-        lda     #BANK_VCSS
-        sta     BANK_SELECT_C
-        ldx     #0
-@silence_vcss:
-        stz     VCSS_VOICE_BASE + V_VELOCITY,x
-        txa
-        clc
-        adc     #VOICE_STRIDE
-        tax
-        cmp     #(8 * VOICE_STRIDE)
-        bcc     @silence_vcss
-
-        ; Hide gameplay layers/sprites and custom Layer 0/3 before reloading BASIC
-        jsr     graphics_hide_gameplay
-        stz     VCGA_L0_BASE + L_MODE
-        stz     VCGA_L3_BASE + L_MODE
-
-        ; Close I/O channels 0..6 so BASIC's startup can open Channel 0 for CHARSET.DAT
-        ldx     #0
-@close_ch_loop:
-        phx
-        jsr     API_CLOSE
-        plx
-        inx
-        cpx     #7
-        bcc     @close_ch_loop
-
-        lda     #<str_basic_prg
-        sta     path_ptr
-        lda     #>str_basic_prg
-        sta     path_ptr+1
-        lda     #11
-        sta     path_len
-        jmp     API_EXEC
+        jmp     hal_exit_to_system
 .endif
         rts
 
 @no_key:
-        lda     #BANK_VCGA
-        sta     BANK_SELECT_D
         rts
 
 ; ==============================================================================
@@ -470,18 +445,8 @@ initials_screen_init:
 .ifndef __TEST__
         jsr     graphics_hide_gameplay
 
-        ; Drain hardware keyboard FIFO so keys pressed during gameplay are discarded
-        lda     #BANK_KEYBOARD
-        sta     BANK_SELECT_D
-@flush_fifo:
-        lda     $D080
-        and     #$7F
-        beq     @fifo_flushed
-        lda     $D081
-        bra     @flush_fifo
-@fifo_flushed:
-        lda     #BANK_VCGA
-        sta     BANK_SELECT_D
+        ; Drain keyboard queue so keys pressed during gameplay are discarded
+        jsr     hal_flush_keys
 .endif
 
         ; Clear rows 5..22 on Layer 0
@@ -626,21 +591,16 @@ initials_screen_update:
 @cbrk2: lda     #']'
 :       jsr     draw_char_l0
 
-        ; Map Keyboard Bank ($E0)
-        lda     #BANK_KEYBOARD
-        sta     BANK_SELECT_D
-
-        ; 1. Check Keyboard FIFO
-        lda     $D080
-        and     #$7F
+        ; 1. Check Keyboard Queue via HAL
+        jsr     hal_get_key
         bne     :+
         jmp     @check_matrix_initials
 :
-        ; Pop ASCII char from FIFO and arm matrix debounce so held key doesn't double-trigger
+        ; Pop ASCII char from queue and arm matrix debounce so held key doesn't double-trigger
+        sta     scratch_byte
         lda     #15
         sta     key_debounce
-        lda     $D081
-        sta     scratch_byte
+        lda     scratch_byte
 
         ; Lowercase conversion
         cmp     #'a'
@@ -741,28 +701,30 @@ initials_screen_update:
         dec     key_debounce
         jmp     @kbd_done
 :
-        ; Left Arrow: Key 48 (Reg $D08C bit 0)
-        lda     $D08C
-        and     #$01
+        jsr     hal_read_input
+        sta     scratch_byte
+
+        ; Left Arrow / Joystick Left
+        and     #INPUT_LEFT
         beq     :+
         jsr     @initial_char_prev
         lda     #12
         sta     key_debounce
         jmp     @kbd_done
 :
-        ; Right Arrow: Key 50 (Reg $D08C bit 2)
-        lda     $D08C
-        and     #$04
+        ; Right Arrow / Joystick Right
+        lda     scratch_byte
+        and     #INPUT_RIGHT
         beq     :+
         jsr     @initial_char_next
         lda     #12
         sta     key_debounce
         jmp     @kbd_done
 :
-        ; Space: Key 45 (Reg $D08B bit 5)
-        lda     $D08B
-        and     #$20
-        beq     :+
+        ; Space / Fire / Enter
+        lda     scratch_byte
+        and     #(INPUT_FIRE | INPUT_ENTER)
+        beq     @kbd_done
         inc     hiscore_char_idx
         lda     #15
         sta     key_debounce
@@ -774,27 +736,8 @@ initials_screen_update:
         ldx     hiscore_char_idx
         lda     player_initials, x
         sta     hiscore_cursor_char
-        jmp     @kbd_done
-:
-        ; Enter: Key 64 (Reg $D08E bit 0)
-        lda     $D08E
-        and     #$01
-        beq     @kbd_done
-        inc     hiscore_char_idx
-        lda     #15
-        sta     key_debounce
-        lda     hiscore_char_idx
-        cmp     #3
-        bne     @menter_advance
-        jmp     @commit_entry
-@menter_advance:
-        ldx     hiscore_char_idx
-        lda     player_initials, x
-        sta     hiscore_cursor_char
 
 @kbd_done:
-        lda     #BANK_VCGA
-        sta     BANK_SELECT_D
         rts
 
 @initial_char_prev:
@@ -820,8 +763,6 @@ initials_screen_update:
         rts
 
 @commit_entry:
-        lda     #BANK_VCGA
-        sta     BANK_SELECT_D
         lda     hiscore_rank
         jsr     highscore_insert
         jsr     highscore_save
@@ -867,78 +808,14 @@ game_over_update:
         dec     key_debounce
         rts
 :
-        lda     #BANK_KEYBOARD
-        sta     BANK_SELECT_D
-
-        lda     $D08B                   ; Space
-        and     #$20
+        jsr     hal_read_input
+        and     #(INPUT_FIRE | INPUT_ESC)
         bne     @go_title
-        lda     $D086                   ; ESC
-        and     #$02
-        bne     @go_title
-
-        lda     #BANK_VCGA
-        sta     BANK_SELECT_D
         rts
 
 @go_title:
-        lda     #BANK_VCGA
-        sta     BANK_SELECT_D
         stz     game_state
         jsr     title_screen_init
-        rts
-
-; ==============================================================================
-; clear_l0_rows
-; Clear Layer 0 rows A to X (inclusive) with TILE_SPACE ($20)
-; Inputs: A = start row (0..24), X = end row (0..24)
-; ==============================================================================
-clear_l0_rows:
-        sta     scratch_byte            ; Save start_row
-        sta     MUL_A
-        stz     MUL_A+1
-        lda     #40
-        sta     MUL_B
-        stz     MUL_B+1
-        stz     MUL_C
-        stz     MUL_C+1
-        stz     MUL_C+2
-        sta     MUL_TO_DST              ; DST_ADDR = start_row * 40
-        lda     #$80                    ; Segment $80 (VRAM)
-        sta     DST_ADDR+2
-
-        lda     #1
-        sta     DST_STEP
-        stz     DST_STEP+1
-
-        ; Count = (end_row - start_row + 1) * 40
-        txa                             ; A = end_row
-        sec
-        sbc     scratch_byte            ; A = end_row - start_row
-        inc                             ; A = end_row - start_row + 1
-        sta     MUL_A
-        stz     MUL_A+1
-        lda     #40
-        sta     MUL_B
-        stz     MUL_B+1
-        stz     MUL_C
-        stz     MUL_C+1
-        stz     MUL_C+2
-        lda     MUL_RESULT
-        sta     tmp1
-        lda     MUL_RESULT+1
-        sta     tmp1+1
-
-        ldx     #TILE_SPACE             ; X = $20 (Preserved across loop iterations!)
-@clear_loop:
-        stx     DST_DATA_INC            ; Write TILE_SPACE to VRAM via Bus Accelerator
-        lda     tmp1
-        bne     :+
-        dec     tmp1+1
-:       dec     tmp1
-        lda     tmp1
-        ora     tmp1+1
-        bne     @clear_loop
         rts
 
 ; ==============================================================================
@@ -1090,28 +967,4 @@ hud_update_lives:
         ldx     #24
         jsr     draw_string_l0
 .endif
-        rts
-
-; ==============================================================================
-; draw_char_l0
-; Render single character tile to Layer 0 at Column X (0..39), Row Y (0..24)
-; Inputs: A = Character / Tile index, X = Column, Y = Row
-; ==============================================================================
-draw_char_l0:
-        pha
-        tya
-        sta     MUL_A
-        stz     MUL_A+1
-        lda     #40
-        sta     MUL_B
-        stz     MUL_B+1
-        txa
-        sta     MUL_C
-        stz     MUL_C+1
-        stz     MUL_C+2
-        sta     MUL_TO_DST
-        lda     #$80
-        sta     DST_ADDR+2
-        pla
-        sta     DST_DATA
         rts

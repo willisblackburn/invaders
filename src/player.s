@@ -18,7 +18,7 @@ player_init:
         jsr     update_player_sprite
         rts
 
-; Read Hardware Keyboard Matrix via Window D ($E0)
+; Read Player Controls via Platform HAL
 player_read_controls:
         lda     player_alive
         bne     @alive
@@ -30,37 +30,28 @@ player_read_controls:
 :       rts
 
 @alive:
-        ; Map Window D to Hardware Keyboard Matrix ($E0000)
-        lda     #BANK_KEYBOARD
-        sta     BANK_SELECT_D
+        jsr     hal_read_input
+        pha
 
-        ; 1. Check Left Arrow: Key 48 (Reg $D08C, Bit 0)
-        lda     $D08C
-        lsr     A
-        bcc     :+
+        ; 1. Check Left
+        and     #INPUT_LEFT
+        beq     :+
         jsr     player_move_left
 :
-        ; 2. Check Right Arrow: Key 50 (Reg $D08C, Bit 2)
-        lda     $D08C
-        and     #$04
+        ; 2. Check Right
+        pla
+        pha
+        and     #INPUT_RIGHT
         beq     :+
         jsr     player_move_right
 :
-        ; 3. Check Space or Shift (Fire): Key 45 (Reg $D08B, Bit 5) or Shift (Reg $D089, Bit 7)
-        lda     $D08B
-        and     #$20
-        bne     @do_fire
-        lda     $D089
-        bmi     @do_fire
-        jmp     :+
-@do_fire:
+        ; 3. Check Fire
+        pla
+        and     #INPUT_FIRE
+        beq     :+
         jsr     player_missile_fire
 :
-        ; Restore Window D to VCGA Registers ($B0000)
-        lda     #BANK_VCGA
-        sta     BANK_SELECT_D
-
-        ; Update Player Tank Sprite in VCGA
+        ; Update Player Tank Sprite
         jsr     update_player_sprite
         rts
 

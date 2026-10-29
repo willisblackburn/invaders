@@ -3,6 +3,72 @@
 ; ==============================================================================
 
 .export invaders_init, invaders_step_one, invaders_check_low, invaders_kill
+.export graphics_init_invaders, invader_type_table
+
+; 55-slot Invader Type Map (11 cols x 5 rows: Row 0=Squid, Rows 1-2=Crab, Rows 3-4=Octopus)
+invader_type_table:
+        .byte   0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0     ; Row 0: Squid (30 pts)
+        .byte   1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1     ; Row 1: Crab (20 pts)
+        .byte   1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1     ; Row 2: Crab (20 pts)
+        .byte   2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2     ; Row 3: Octopus (10 pts)
+        .byte   2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2     ; Row 4: Octopus (10 pts)
+
+; ==============================================================================
+; graphics_init_invaders - Initialize 55 Invader Positions and Blit Formation
+; ==============================================================================
+graphics_init_invaders:
+        jsr     graphics_clear_layer2
+        ldx     #0                      ; Invader index (0..54)
+        lda     invader_origin_y        ; Starting Row Y (dynamic)
+        sta     tmp2                    ; Current Row Y
+        lda     #0                      ; Row counter (0..4)
+        sta     loop_cnt
+
+@row_loop:
+        ldy     #0                      ; Column counter (0..10)
+        lda     #74                     ; Starting Col X (centers 172px fleet on 320px screen)
+        sta     tmp1                    ; Current Col X
+
+@col_loop:
+        lda     tmp1
+        sta     invader_pos_x, x
+        stz     invader_pos_x_hi, x
+        lda     tmp2
+        sta     invader_pos_y, x
+
+        ; Blit this invader: A = index, X = frame 0, Y = draw (0)
+        phx
+        phy
+        txa                             ; A = invader index (0..54)
+        ldx     #0                      ; Frame 0
+        ldy     #0                      ; Draw (0)
+        jsr     blit_invader
+        ply
+        plx
+
+        ; Next column: X += 16
+        clc
+        lda     tmp1
+        adc     #16
+        sta     tmp1
+
+        inx                             ; Next invader index
+        iny
+        cpy     #11
+        bne     @col_loop
+
+        ; Next row: Y += 16
+        clc
+        lda     tmp2
+        adc     #16
+        sta     tmp2
+
+        inc     loop_cnt
+        lda     loop_cnt
+        cmp     #5
+        bne     @row_loop
+
+        rts
 
 ; Initialize formation and grid states
 invaders_init:

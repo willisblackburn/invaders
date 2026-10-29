@@ -15,8 +15,8 @@ import subprocess
 import glob
 
 SIMULATOR_BIN = "/Users/wboyce/git/vc83computer/simulator/build/vc83_sim"
-SD_IMAGE = "build/sd.img"
-SCREENSHOT_DIR = "build/screenshots"
+SD_IMAGE = "build/vc83/invaders_vc83.img"
+SCREENSHOT_DIR = "build/vc83/screenshots"
 AUTOMATION_PORT = 8384
 HOST = "127.0.0.1"
 

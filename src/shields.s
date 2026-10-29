@@ -2,15 +2,14 @@
 ; src/shields.s - 2bpp Bunker Bitmap Erosion & Collision Detection
 ; ==============================================================================
 
-; Initializes and populates the 4 pristine bunker shields in Layer 1 VRAM
+; Initializes and populates the 4 pristine bunker shields in shield buffer
 shields_init:
-        lda     #BANK_SHIELDS
-        sta     BANK_SELECT_A
+        jsr     hal_select_shields
 
-        ; 1. Clear all 2560 bytes of shield buffer ($A000-$A9FF) to 0
-        lda     #0
+        ; 1. Clear all 2560 bytes of shield buffer (SHIELD_BUF_BASE..+$9FF) to 0
+        lda     #<SHIELD_BUF_BASE
         sta     ptr1
-        lda     #$A0
+        lda     #>SHIELD_BUF_BASE
         sta     ptr1+1
         ldx     #10                     ; 10 pages x 256 bytes = 2560 bytes
         ldy     #0
@@ -28,7 +27,7 @@ shields_init:
         ; Bunker dimensions: 24 pixels (6 bytes) x 16 rows high, placed at vertical row 8
         ldx     #0                      ; Row counter (0..15)
 @row_loop:
-        ; Lookup row address in Window A ($A000)
+        ; Lookup row address in shield buffer
         txa
         asl                             ; Word index
         tay
@@ -99,25 +98,26 @@ shields_init:
         cpx     #16
         bne     @row_loop
 
+        jsr     hal_sync_shields
         rts
 
-; Table of base addresses for bunker rows 0..15 in Window A ($A000 + 640 + r * 80)
+; Table of base addresses for bunker rows 0..15 (SHIELD_BUF_BASE + 640 + r * 80)
 bunker_row_addr_table:
-        .word   $A280, $A2D0, $A320, $A370
-        .word   $A3C0, $A410, $A460, $A4B0
-        .word   $A500, $A550, $A5A0, $A5F0
-        .word   $A640, $A690, $A6E0, $A730
+        .word   SHIELD_BUF_BASE + $0280, SHIELD_BUF_BASE + $02D0, SHIELD_BUF_BASE + $0320, SHIELD_BUF_BASE + $0370
+        .word   SHIELD_BUF_BASE + $03C0, SHIELD_BUF_BASE + $0410, SHIELD_BUF_BASE + $0460, SHIELD_BUF_BASE + $04B0
+        .word   SHIELD_BUF_BASE + $0500, SHIELD_BUF_BASE + $0550, SHIELD_BUF_BASE + $05A0, SHIELD_BUF_BASE + $05F0
+        .word   SHIELD_BUF_BASE + $0640, SHIELD_BUF_BASE + $0690, SHIELD_BUF_BASE + $06E0, SHIELD_BUF_BASE + $0730
 
-; 32-row base address lookup table for Layer 1 Shield VRAM ($A000 + rel_y * 80)
+; 32-row base address lookup table for Shield buffer (SHIELD_BUF_BASE + rel_y * 80)
 shield_row_lut:
-        .word   $A000, $A050, $A0A0, $A0F0
-        .word   $A140, $A190, $A1E0, $A230
-        .word   $A280, $A2D0, $A320, $A370
-        .word   $A3C0, $A410, $A460, $A4B0
-        .word   $A500, $A550, $A5A0, $A5F0
-        .word   $A640, $A690, $A6E0, $A730
-        .word   $A780, $A7D0, $A820, $A870
-        .word   $A8C0, $A910, $A960, $A9B0
+        .word   SHIELD_BUF_BASE + $0000, SHIELD_BUF_BASE + $0050, SHIELD_BUF_BASE + $00A0, SHIELD_BUF_BASE + $00F0
+        .word   SHIELD_BUF_BASE + $0140, SHIELD_BUF_BASE + $0190, SHIELD_BUF_BASE + $01E0, SHIELD_BUF_BASE + $0230
+        .word   SHIELD_BUF_BASE + $0280, SHIELD_BUF_BASE + $02D0, SHIELD_BUF_BASE + $0320, SHIELD_BUF_BASE + $0370
+        .word   SHIELD_BUF_BASE + $03C0, SHIELD_BUF_BASE + $0410, SHIELD_BUF_BASE + $0460, SHIELD_BUF_BASE + $04B0
+        .word   SHIELD_BUF_BASE + $0500, SHIELD_BUF_BASE + $0550, SHIELD_BUF_BASE + $05A0, SHIELD_BUF_BASE + $05F0
+        .word   SHIELD_BUF_BASE + $0640, SHIELD_BUF_BASE + $0690, SHIELD_BUF_BASE + $06E0, SHIELD_BUF_BASE + $0730
+        .word   SHIELD_BUF_BASE + $0780, SHIELD_BUF_BASE + $07D0, SHIELD_BUF_BASE + $0820, SHIELD_BUF_BASE + $0870
+        .word   SHIELD_BUF_BASE + $08C0, SHIELD_BUF_BASE + $0910, SHIELD_BUF_BASE + $0960, SHIELD_BUF_BASE + $09B0
 
 pixel_mask_table:
         .byte   %11000000       ; Pixel 0 (X % 4 = 0)
@@ -176,9 +176,8 @@ shield_check_single_pixel:
         bcs     @out_of_bounds
 @x_in_range:
 
-        ; 3. Setup Window A banking ($81 = Shields VRAM)
-        lda     #BANK_SHIELDS
-        sta     BANK_SELECT_A
+        ; 3. Setup shield buffer access
+        jsr     hal_select_shields
 
         ; 4. Compute row base pointer: shield_row_lut[(Y - 144) * 2]
         lda     shield_px_y
@@ -220,8 +219,7 @@ shield_check_single_pixel:
 ; Erode crater zeros into shield bitmap at (shield_px_x, shield_px_y)
 ; Inputs: shield_px_x, shield_px_y, crater_type (0=upward, 1=downward)
 shield_erode_crater:
-        lda     #BANK_SHIELDS
-        sta     BANK_SELECT_A
+        jsr     hal_select_shields
 
         lda     crater_type
         bne     @erode_downward
@@ -257,6 +255,7 @@ shield_erode_crater:
         bcs     :+
         dec     tmp2+1
 :       jsr     @clear_crater_row_2px   ; Row -3: dy = -3, dx = -1..0
+        jsr     hal_sync_shield_crater
         rts
 
 @erode_downward:
@@ -291,6 +290,7 @@ shield_erode_crater:
         bcc     :+
         inc     tmp2+1
 :       jsr     @clear_crater_row_2px   ; Row 3: dy = 3, dx = -1..0
+        jsr     hal_sync_shield_crater
         rts
 
 ; Helpers to clear crater rows:
@@ -417,8 +417,7 @@ shield_clear_single_pixel:
 ; ==============================================================================
 .export shield_erode_low_invaders
 shield_erode_low_invaders:
-        lda     #BANK_SHIELDS
-        sta     BANK_SELECT_A
+        jsr     hal_select_shields
 
         ldx     #0                      ; Invader index (0..54)
 @inv_loop:
@@ -486,5 +485,6 @@ shield_erode_low_invaders:
         inx
         cpx     #INVADERS_TOTAL
         bne     @inv_loop
+        jsr     hal_sync_shields
         rts
 

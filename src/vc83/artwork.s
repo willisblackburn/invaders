@@ -1,29 +1,6 @@
 ; ==============================================================================
-; src/artwork.s - Palettes, Custom Arcade Font, Bitmaps, and Sprite Patterns
+; vc83/artwork.s - Palettes, Custom Arcade Font, Bitmaps, and Sprite Patterns
 ; ==============================================================================
-
-; Tile index equates for font, icons, and hardware sprites
-TILE_SPACE              = $20
-TILE_MINI_TANK          = $10
-TILE_ICON_SQUID         = $11
-TILE_ICON_CRAB          = $12
-TILE_ICON_OCTO          = $13
-TILE_ICON_UFO           = $14
-TILE_FLOOR_LINE         = $15
-
-; Hardware Sprites (Tiles 128..255)
-TILE_TANK_TL            = 128
-TILE_TANK_TR            = 129
-TILE_TANK_BL            = 130
-TILE_TANK_BR            = 131
-
-TILE_UFO_TL             = 132
-TILE_UFO_TR             = 133
-TILE_UFO_BL             = 134
-TILE_UFO_BR             = 135
-
-TILE_PLAYER_MISSILE     = 136
-TILE_INV_MISSILE_BASE   = 137       ; 137..139: Rolling, 140..142: Plunger, 143..145: Squiggly
 
 artwork_init:
         rts
@@ -97,14 +74,6 @@ invader_frame_ptrs:
         .word   invader_explosion_f1 ; Index 7: Explosion Frame 1
         .word   invader_explosion_f2 ; Index 8: Explosion Frame 2
         .word   invader_blank        ; Index 9: Blank (Erase)
-
-; 55-slot Invader Type Map (11 cols x 5 rows: Row 0=Squid, Rows 1-2=Crab, Rows 3-4=Octopus)
-invader_type_table:
-        .byte   0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0     ; Row 0: Squid (30 pts)
-        .byte   1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1     ; Row 1: Crab (20 pts)
-        .byte   1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1     ; Row 2: Crab (20 pts)
-        .byte   2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2     ; Row 3: Octopus (10 pts)
-        .byte   2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2     ; Row 4: Octopus (10 pts)
 
 ; ==============================================================================
 ; 3. 2bpp Bunker Shield Template (24 Pixels Wide = 6 Bytes x 16 Rows = 96 Bytes)

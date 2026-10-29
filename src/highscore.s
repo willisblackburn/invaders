@@ -15,7 +15,7 @@ dec_buffer:             .res 8      ; 5 decimal digits + null terminator
 
 score_filename:
         .byte   "INVSCORE.DAT"
-score_filename_len = 14
+score_filename_len = * - score_filename
 
 default_hiscore_table:
         .byte   'W', 'B', 'B', <10000, >10000   ; Rank 1:  WBB 10,000 ($10, $27)
@@ -67,43 +67,15 @@ highscore_init:
 
 ; ==============================================================================
 ; highscore_load
-; Read INVSCORE.DAT (50 bytes) via OS API ($E006, $E012, $E009).
+; Read INVSCORE.DAT (50 bytes) via platform HAL.
 ; Falls back to highscore_init on error or missing file.
 ; ==============================================================================
 highscore_load:
 .ifdef __TEST__
         jmp     highscore_init
 .else
-        ; Set path pointer and length
-        lda     #<score_filename
-        sta     path_ptr
-        lda     #>score_filename
-        sta     path_ptr+1
-        lda     #score_filename_len
-        sta     path_len
-
-        ; Open channel 1 for reading (OPEN_READ = 0)
-        stz     arg1
-        lda     #1
-        jsr     API_OPEN
+        jsr     hal_hiscore_load
         bcs     @fallback
-
-        ; Read 50 bytes into hiscore_table buffer
-        lda     #<hiscore_table
-        sta     io_ptr
-        lda     #>hiscore_table
-        sta     io_ptr+1
-        stz     io_seg                  ; Segment 0 (RAM)
-        lda     #50
-        sta     io_len
-        stz     io_len+1
-        lda     #1
-        jsr     API_READ
-        bcs     @read_err
-
-        ; Close channel 1
-        lda     #1
-        jsr     API_CLOSE
 
         ; Set session high_score
         lda     hiscore_table+3
@@ -112,53 +84,19 @@ highscore_load:
         sta     high_score+1
         rts
 
-@read_err:
-        lda     #1
-        jsr     API_CLOSE
 @fallback:
         jmp     highscore_init
 .endif
 
 ; ==============================================================================
 ; highscore_save
-; Write hiscore_table (50 bytes) to INVSCORE.DAT via OS API.
+; Write hiscore_table (50 bytes) to INVSCORE.DAT via platform HAL.
 ; ==============================================================================
 highscore_save:
 .ifdef __TEST__
         rts
 .else
-        ; Set path pointer and length
-        lda     #<score_filename
-        sta     path_ptr
-        lda     #>score_filename
-        sta     path_ptr+1
-        lda     #score_filename_len
-        sta     path_len
-
-        ; Open channel 1 for writing (OPEN_WRITE = 1)
-        lda     #OPEN_WRITE
-        sta     arg1
-        lda     #1
-        jsr     API_OPEN
-        bcs     @save_done
-
-        ; Write 50 bytes from hiscore_table
-        lda     #<hiscore_table
-        sta     io_ptr
-        lda     #>hiscore_table
-        sta     io_ptr+1
-        stz     io_seg
-        lda     #50
-        sta     io_len
-        stz     io_len+1
-        lda     #1
-        jsr     API_WRITE
-
-        ; Close channel 1
-        lda     #1
-        jsr     API_CLOSE
-@save_done:
-        rts
+        jmp     hal_hiscore_save
 .endif
 
 ; ==============================================================================
