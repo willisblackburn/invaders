@@ -23,7 +23,7 @@ import urllib.request
 import urllib.error
 
 PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-EMULATOR_BIN = os.environ.get("AC6502_EMU", os.path.abspath(os.path.join(PROJECT_ROOT, "..", "6502-EMULATOR", "bin", "6502")))
+EMULATOR_BIN = "6502"
 CART_PATH = os.path.join(PROJECT_ROOT, "build", "ac6502", "Invaders.crt")
 SCREENSHOT_DIR = os.path.join(PROJECT_ROOT, "build", "ac6502", "screenshots")
 DEBUG_PORT = 6598
@@ -76,10 +76,6 @@ class RpcClient:
 
 
 def main():
-    if not os.path.exists(EMULATOR_BIN):
-        log(f"ERROR: AC6502 emulator not found at {EMULATOR_BIN}")
-        return 1
-
     if not os.path.exists(CART_PATH):
         log(f"ERROR: Cartridge image not found at {CART_PATH}. Run 'make ac6502' first.")
         return 1

@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: MIT
 # Makefile for Invaders (VC83 & AC6502 Editions)
 
-CPU ?= 65c02
-PYTHON ?= python3
+CPU = 65c02
+PYTHON = python3
 
 # Source Directories
 SRC_DIR = src

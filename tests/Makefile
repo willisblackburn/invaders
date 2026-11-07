@@ -2,9 +2,9 @@
 # Makefile for VC83 Invaders Unit Tests (sim65)
 # Follows vc83basic testing strategy
 
-CPU ?= 65c02
-SIM65 ?= sim65
-CL65 ?= cl65
+CPU = 65c02
+SIM65 = sim65
+CL65 = cl65
 
 TEST_TARGET = sim6502
 CFG_FILE = sim6502.cfg
@@ -13,7 +13,7 @@ SRC_DIR = ../src
 VC83_DIR = ../src/vc83
 ASSETS_DIR = ../build/assets
 BUILD_TESTS_DIR = ../build/tests
-PYTHON ?= python3
+PYTHON = python3
 
 CFLAGS = --cpu $(CPU) -t $(TEST_TARGET) -C $(CFG_FILE) -I .
 ASMFLAGS = --cpu $(CPU) -t $(TEST_TARGET) -C $(CFG_FILE) --asm-include-dir $(SRC_DIR) --asm-include-dir $(VC83_DIR) --asm-include-dir $(ASSETS_DIR) --asm-include-dir .

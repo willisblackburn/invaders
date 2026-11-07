@@ -15,7 +15,7 @@ import subprocess
 import glob
 
 PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-SIMULATOR_BIN = os.environ.get("VC83_SIM", os.path.abspath(os.path.join(PROJECT_ROOT, "..", "vc83computer", "simulator", "build", "vc83_sim")))
+SIMULATOR_BIN = "vc83_sim"
 SD_IMAGE = os.path.join(PROJECT_ROOT, "build", "vc83", "invaders.img")
 SCREENSHOT_DIR = os.path.join(PROJECT_ROOT, "build", "vc83", "screenshots")
 AUTOMATION_PORT = 8384
@@ -168,10 +168,6 @@ def wait_for_new_screenshot(screenshot_dir, known_files, timeout=5.0):
     return None
 
 def main():
-    if not os.path.exists(SIMULATOR_BIN):
-        log(f"ERROR: Simulator binary not found at {SIMULATOR_BIN}")
-        sys.exit(1)
-
     if not os.path.exists(SD_IMAGE):
         log(f"ERROR: SD image not found at {SD_IMAGE}. Run 'make vc83' first.")
         sys.exit(1)
