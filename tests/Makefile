@@ -31,6 +31,7 @@ TESTS = invaders_engine_test \
 
 TEST_BINS = $(addprefix $(BUILD_TESTS_DIR)/, $(TESTS))
 
+.DELETE_ON_ERROR:
 .PHONY: all test clean
 
 all: $(TEST_BINS)

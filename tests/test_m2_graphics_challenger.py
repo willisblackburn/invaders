@@ -21,9 +21,10 @@ import glob
 import json
 import re
 
-SIMULATOR_BIN = "/Users/wboyce/git/vc83computer/simulator/build/vc83_sim"
-SD_IMAGE = "/Users/wboyce/git/invaders/build/sd.img"
-SCREENSHOT_DIR = "/Users/wboyce/git/invaders/build/screenshots_m2_challenger"
+PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+SIMULATOR_BIN = os.environ.get("VC83_SIM", os.path.abspath(os.path.join(PROJECT_ROOT, "..", "vc83computer", "simulator", "build", "vc83_sim")))
+SD_IMAGE = os.path.join(PROJECT_ROOT, "build", "vc83", "invaders.img")
+SCREENSHOT_DIR = os.path.join(PROJECT_ROOT, "build", "screenshots_m2_challenger")
 AUTOMATION_PORT = 8386
 HOST = "127.0.0.1"
 
@@ -66,12 +67,14 @@ def send_cmd(s, cmd):
     return resp.decode("ascii").strip()
 
 def run_simulation():
+    if not os.path.exists(SIMULATOR_BIN):
+        raise FileNotFoundError(f"Simulator binary not found at {SIMULATOR_BIN}")
+    if not os.path.exists(SD_IMAGE):
+        raise FileNotFoundError(f"SD image not found at {SD_IMAGE}. Run 'make vc83' first.")
+
     os.makedirs(SCREENSHOT_DIR, exist_ok=True)
     for f in glob.glob(os.path.join(SCREENSHOT_DIR, "*.bmp")):
-        try:
-            os.remove(f)
-        except OSError:
-            pass
+        os.remove(f)
 
     cmd = [
         SIMULATOR_BIN,

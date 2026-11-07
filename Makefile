@@ -29,17 +29,18 @@ GEN_SCORE = $(PYTHON) $(TOOLS_DIR)/generate_score_dat.py
 
 # Code size print macros
 PRINT_VC83_SIZE = @sum=0; \
-	for size in $$(awk '/^CODE / { print $$4 }' $(VC83_BUILD_DIR)/invaders_vc83.map 2>/dev/null); do \
+	for size in $$(awk '/^CODE / { print $$4 }' $(VC83_BUILD_DIR)/invaders_vc83.map); do \
 		sum=$$(($$sum + 0x$$size)); \
 	done; \
 	printf "VC83 Invaders Code Size:   \$$%X (%d bytes)\n" $$sum $$sum
 
 PRINT_AC6502_SIZE = @sum=0; \
-	for size in $$(awk '/^(CODE|RODATA) / { print $$4 }' $(AC6502_BUILD_DIR)/invaders_ac6502.map 2>/dev/null); do \
+	for size in $$(awk '/^(CODE|RODATA) / { print $$4 }' $(AC6502_BUILD_DIR)/invaders_ac6502.map); do \
 		sum=$$(($$sum + 0x$$size)); \
 	done; \
 	printf "AC6502 Cartridge ROM Used: \$$%X (%d / 16378 bytes)\n" $$sum $$sum
 
+.DELETE_ON_ERROR:
 .PHONY: all clean vc83 ac6502 test sim-test ac6502-test
 
 # Default target builds both VC83 and AC6502 artifacts

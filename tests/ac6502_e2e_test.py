@@ -22,9 +22,10 @@ import time
 import urllib.request
 import urllib.error
 
-EMULATOR_BIN = "/Users/wboyce/git/6502-EMULATOR/bin/6502"
-CART_PATH = "build/ac6502/Invaders.crt"
-SCREENSHOT_DIR = "build/ac6502/screenshots"
+PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+EMULATOR_BIN = os.environ.get("AC6502_EMU", os.path.abspath(os.path.join(PROJECT_ROOT, "..", "6502-EMULATOR", "bin", "6502")))
+CART_PATH = os.path.join(PROJECT_ROOT, "build", "ac6502", "Invaders.crt")
+SCREENSHOT_DIR = os.path.join(PROJECT_ROOT, "build", "ac6502", "screenshots")
 DEBUG_PORT = 6598
 HOST = "127.0.0.1"
 
@@ -80,8 +81,8 @@ def main():
         return 1
 
     if not os.path.exists(CART_PATH):
-        log("Building cartridge via make crt...")
-        subprocess.run(["make", "crt"], check=True)
+        log(f"ERROR: Cartridge image not found at {CART_PATH}. Run 'make ac6502' first.")
+        return 1
 
     cart_size = os.path.getsize(CART_PATH)
     if cart_size != 32768:

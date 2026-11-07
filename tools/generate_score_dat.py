@@ -57,7 +57,7 @@ def inspect_score_dat(file_path):
 
     for i in range(10):
         entry = data[i*5 : (i+1)*5]
-        initials = entry[0:3].decode("ascii", errors="replace")
+        initials = entry[0:3].decode("ascii")
         score = struct.unpack("<H", entry[3:5])[0]
         hex_str = " ".join(f"{b:02X}" for b in entry)
         print(f"{i+1:<5} {initials:<10} {score:<8} {hex_str:<15}")

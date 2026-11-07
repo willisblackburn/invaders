@@ -285,39 +285,6 @@ invaders_check_low:
 @found_lowest:
         ; X contains index of lowest living invader (0..54)
         lda     invader_pos_y, x
-        bne     @use_pos_y
-
-        ; Fallback when invader_pos_y is not initialized (unit tests)
-        ; Compute row = X / 11 (0..4)
-        txa
-        ldy     #0
-:       cmp     #11
-        bcc     @got_row
-        sbc     #11
-        iny
-        jmp     :-
-
-@got_row:
-        ; Y = row (0..4). Altitude offset = row * 16
-        tya
-        asl
-        asl
-        asl
-        asl                             ; row * 16
-
-        ; Living row altitude Y = invader_origin_y + (row * 16)
-        clc
-        adc     invader_origin_y
-        sta     tmp1
-        lda     invader_origin_y+1
-        adc     #0
-        sta     tmp1+1
-
-        lda     tmp1+1
-        bne     @tank
-        lda     tmp1
-
-@use_pos_y:
         ; Compare against TANK_LOGICAL_Y (184) and SHIELD_TOP_Y (144)
         cmp     #TANK_LOGICAL_Y
         bcs     @tank

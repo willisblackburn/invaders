@@ -14,9 +14,10 @@ import signal
 import subprocess
 import glob
 
-SIMULATOR_BIN = "/Users/wboyce/git/vc83computer/simulator/build/vc83_sim"
-SD_IMAGE = "build/vc83/invaders_vc83.img"
-SCREENSHOT_DIR = "build/vc83/screenshots"
+PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+SIMULATOR_BIN = os.environ.get("VC83_SIM", os.path.abspath(os.path.join(PROJECT_ROOT, "..", "vc83computer", "simulator", "build", "vc83_sim")))
+SD_IMAGE = os.path.join(PROJECT_ROOT, "build", "vc83", "invaders.img")
+SCREENSHOT_DIR = os.path.join(PROJECT_ROOT, "build", "vc83", "screenshots")
 AUTOMATION_PORT = 8384
 HOST = "127.0.0.1"
 
@@ -148,11 +149,8 @@ def verify_bmp(filepath, mode="gameplay", expected_w=720, expected_h=480, min_co
 def trigger_snapshot(screenshot_dir):
     """Triggers screenshot capture via single .snapshot trigger file."""
     trigger_file = os.path.join(screenshot_dir, ".snapshot")
-    try:
-        with open(trigger_file, "w") as f:
-            f.write("1\n")
-    except Exception as e:
-        log(f"Warning: could not write .snapshot trigger: {e}")
+    with open(trigger_file, "w") as f:
+        f.write("1\n")
 
 def wait_for_new_screenshot(screenshot_dir, known_files, timeout=5.0):
     start = time.time()
@@ -175,16 +173,13 @@ def main():
         sys.exit(1)
 
     if not os.path.exists(SD_IMAGE):
-        log(f"Building prerequisites via make all...")
-        subprocess.run(["make", "all"], check=True)
+        log(f"ERROR: SD image not found at {SD_IMAGE}. Run 'make vc83' first.")
+        sys.exit(1)
 
     os.makedirs(SCREENSHOT_DIR, exist_ok=True)
     # Clear old screenshots
     for old_bmp in glob.glob(os.path.join(SCREENSHOT_DIR, "*.bmp")):
-        try:
-            os.remove(old_bmp)
-        except OSError:
-            pass
+        os.remove(old_bmp)
 
     cmd = [
         SIMULATOR_BIN,

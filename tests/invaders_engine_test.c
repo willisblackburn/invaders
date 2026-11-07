@@ -6,20 +6,24 @@
 
 #include "test.h"
 
-static void setup_test_formation(void) {
+static void set_formation_origin_y(unsigned int origin_y) {
     int i;
+    invader_origin_y = origin_y;
+    for (i = 0; i < 55; ++i) {
+        invader_pos_x[i] = 74 + (i % 11) * 16;
+        invader_pos_y[i] = (unsigned char)(origin_y + (i / 11) * 16);
+    }
+}
+
+static void setup_test_formation(void) {
     reset_mock_environment();
     invaders_init();
     invader_origin_x = 40;
-    invader_origin_y = 30;
     invader_dir = 0;
     invader_edge_hit = 0;
     invader_cursor = INVADERS_TOTAL - 1; /* 54: reverse order */
     invader_anim_frame = 0;
-    for (i = 0; i < 55; ++i) {
-        invader_pos_x[i] = 0;
-        invader_pos_y[i] = 0;
-    }
+    set_formation_origin_y(30);
 }
 
 static void test_invaders_init(void) {
@@ -182,15 +186,15 @@ static void test_invaders_check_low(void) {
 
     /* Full formation (row 4 alive at origin + 64):
        Safe formation above shields: origin = 50 -> row 4 at 114 (< 144) */
-    invader_origin_y = 50;
+    set_formation_origin_y(50);
     TEST_ASSERT_EQ(invaders_check_low(), 0);
 
     /* Row 4 reaching shield top: origin = 144 - 64 = 80 -> row 4 at 144 */
-    invader_origin_y = SHIELD_TOP_Y - 64;
+    set_formation_origin_y(SHIELD_TOP_Y - 64);
     TEST_ASSERT_EQ(invaders_check_low(), 1);
 
     /* Row 4 reaching player tank level: origin = 184 - 64 = 120 -> row 4 at 184 */
-    invader_origin_y = TANK_LOGICAL_Y - 64;
+    set_formation_origin_y(TANK_LOGICAL_Y - 64);
     TEST_ASSERT_EQ(invaders_check_low(), 2);
 
     /* Test with only row 0 alive (rows 1..4 killed): row 0 at origin + 0 */
@@ -198,13 +202,13 @@ static void test_invaders_check_low(void) {
     for (i = 11; i < 55; ++i) {
         invaders_kill(i);
     }
-    invader_origin_y = 50;
+    set_formation_origin_y(50);
     TEST_ASSERT_EQ(invaders_check_low(), 0);
 
-    invader_origin_y = SHIELD_TOP_Y;
+    set_formation_origin_y(SHIELD_TOP_Y);
     TEST_ASSERT_EQ(invaders_check_low(), 1);
 
-    invader_origin_y = TANK_LOGICAL_Y;
+    set_formation_origin_y(TANK_LOGICAL_Y);
     TEST_ASSERT_EQ(invaders_check_low(), 2);
 
     /* Test with actual invader_pos_y coordinate on lowest living invader (54) */

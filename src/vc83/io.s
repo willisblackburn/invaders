@@ -165,7 +165,8 @@ hal_exit_to_system:
         sta     path_ptr+1
         lda     #vc83_basic_prg_len
         sta     path_len
-        jmp     API_EXEC
+        jsr     API_EXEC
+        jmp     ($FFFC)
 
 ; ==============================================================================
 ; hal_hiscore_load - Load 50-byte INVSCORE.DAT into hiscore_table via OS API

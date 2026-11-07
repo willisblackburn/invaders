@@ -136,19 +136,28 @@ static void test_sprite_coordinates_stress(void) {
 /* ==============================================================================
  * Test 2: Lowest-Alive Altitude Detection across Different Wave Patterns
  * ============================================================================== */
+static void set_formation_origin_y(unsigned int origin_y) {
+    int i;
+    invader_origin_y = origin_y;
+    for (i = 0; i < 55; ++i) {
+        invader_pos_x[i] = 74 + (i % 11) * 16;
+        invader_pos_y[i] = (unsigned char)(origin_y + (i / 11) * 16);
+    }
+}
+
 static void test_lowest_alive_altitude_patterns(void) {
     int i;
     PRINT_TEST_NAME();
 
     /* Pattern A: All 55 alive. Lowest row is Row 4 (Y = origin_y + 64). */
     invaders_init();
-    invader_origin_y = 36;
+    set_formation_origin_y(36);
     TEST_ASSERT_EQ(invaders_check_low(), 0); /* 36 + 64 = 100 < 144 -> SAFE */
 
-    invader_origin_y = 80;
+    set_formation_origin_y(80);
     TEST_ASSERT_EQ(invaders_check_low(), 1); /* 80 + 64 = 144 == SHIELD_TOP_Y -> SHIELD */
 
-    invader_origin_y = 120;
+    set_formation_origin_y(120);
     TEST_ASSERT_EQ(invaders_check_low(), 2); /* 120 + 64 = 184 == TANK_LOGICAL_Y -> GAME OVER */
 
     /* Pattern B: Rows 1..4 dead, only Row 0 alive (indices 0..10). Lowest row is Row 0. */
@@ -158,13 +167,13 @@ static void test_lowest_alive_altitude_patterns(void) {
     }
     TEST_ASSERT_EQ(invaders_alive_cnt, 11);
 
-    invader_origin_y = 143;
+    set_formation_origin_y(143);
     TEST_ASSERT_EQ(invaders_check_low(), 0); /* 143 < 144 -> SAFE */
 
-    invader_origin_y = 144;
+    set_formation_origin_y(144);
     TEST_ASSERT_EQ(invaders_check_low(), 1); /* 144 == SHIELD_TOP_Y -> SHIELD */
 
-    invader_origin_y = 184;
+    set_formation_origin_y(184);
     TEST_ASSERT_EQ(invaders_check_low(), 2); /* 184 == TANK_LOGICAL_Y -> GAME OVER */
 
     /* Pattern C: Only single invader 22 alive (Row 2). Lowest row is Row 2 (+32). */
@@ -174,19 +183,19 @@ static void test_lowest_alive_altitude_patterns(void) {
     }
     TEST_ASSERT_EQ(invaders_alive_cnt, 1);
 
-    invader_origin_y = 111;
+    set_formation_origin_y(111);
     TEST_ASSERT_EQ(invaders_check_low(), 0); /* 111 + 32 = 143 -> SAFE */
 
-    invader_origin_y = 112;
+    set_formation_origin_y(112);
     TEST_ASSERT_EQ(invaders_check_low(), 1); /* 112 + 32 = 144 -> SHIELD */
 
-    invader_origin_y = 152;
+    set_formation_origin_y(152);
     TEST_ASSERT_EQ(invaders_check_low(), 2); /* 152 + 32 = 184 -> GAME OVER */
 
     /* Pattern D: All 55 dead -> returns 0 */
     invaders_kill(22);
     TEST_ASSERT_EQ(invaders_alive_cnt, 0);
-    invader_origin_y = 200;
+    set_formation_origin_y(200);
     TEST_ASSERT_EQ(invaders_check_low(), 0);
 }
 

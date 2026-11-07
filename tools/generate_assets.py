@@ -32,46 +32,9 @@ import struct
 import argparse
 
 # -----------------------------------------------------------------------------
-# 1. Pure-Python Indexed-Color PNG Reader & Writer (8-bit Color Type 3)
+# 1. Pure-Python Indexed-Color PNG Reader (8-bit Color Type 3)
 # -----------------------------------------------------------------------------
 PNG_SIG = b"\x89PNG\r\n\x1a\n"
-
-def make_chunk(chunk_type, data):
-    crc = zlib.crc32(chunk_type + data) & 0xFFFFFFFF
-    return struct.pack(">I", len(data)) + chunk_type + data + struct.pack(">I", crc)
-
-def write_indexed_png(path, width, height, pixels_2d, palette_rgb888):
-    """
-    Writes an 8-bit indexed-color PNG (color_type=3) with a 16-color PLTE chunk
-    and tRNS chunk (color 0 = transparent).
-    """
-    ihdr = struct.pack(">IIBBBBB", width, height, 8, 3, 0, 0, 0)
-    plte = bytearray()
-    for r, g, b in palette_rgb888[:16]:
-        plte.extend([r & 0xFF, g & 0xFF, b & 0xFF])
-    # Pad PLTE to 16 entries if fewer provided
-    while len(plte) < 16 * 3:
-        plte.extend([0, 0, 0])
-
-    # tRNS: index 0 transparent (0), indices 1..15 opaque (255)
-    trns = bytes([0] + [255] * 15)
-
-    raw = bytearray()
-    for y in range(height):
-        raw.append(0)  # Filter type 0 (None)
-        for x in range(width):
-            raw.append(pixels_2d[y][x] & 0x0F)
-
-    idat = zlib.compress(bytes(raw), 9)
-
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "wb") as f:
-        f.write(PNG_SIG)
-        f.write(make_chunk(b"IHDR", ihdr))
-        f.write(make_chunk(b"PLTE", bytes(plte)))
-        f.write(make_chunk(b"tRNS", trns))
-        f.write(make_chunk(b"IDAT", idat))
-        f.write(make_chunk(b"IEND", b""))
 
 def paeth_predictor(a, b, c):
     p = a + b - c
@@ -89,6 +52,8 @@ def read_indexed_png(path):
     Reads an indexed-color PNG (bit_depth 1, 2, 4, or 8; color_type=3) and returns:
       (width, height, pixels_2d, palette_rgb888_16)
     """
+    if not os.path.isfile(path):
+        raise FileNotFoundError(f"Required PNG asset not found: {path}")
     with open(path, "rb") as f:
         data = f.read()
     if data[:8] != PNG_SIG:
@@ -119,8 +84,8 @@ def read_indexed_png(path):
         elif ctype == b"IEND":
             break
 
-    while len(plte) < 16:
-        plte.append((0, 0, 0))
+    if len(plte) < 16:
+        raise ValueError(f"{path}: Expected at least 16 palette entries in PLTE, got {len(plte)}")
 
     raw = zlib.decompress(b"".join(idat_chunks))
     row_bytes = (width * bit_depth + 7) // 8
@@ -188,202 +153,6 @@ def rgb5_to_rgb8(r5, g5, b5):
 
 def rgb8_to_rgb555_word(r8, g8, b8):
     return rgb555_word(r8 >> 3, g8 >> 3, b8 >> 3)
-
-# Default 16-color Palette 2 (Invaders & Invader Explosions) in 5-bit RGB
-DEFAULT_P2_RGB5 = [
-    (0, 0, 0),       # 0: Transparent
-    (31, 31, 31),    # 1: Pure White (Eyes, explosion core)
-    (31, 0, 0),      # 2: Arcade Red (Explosion sparks)
-    (0, 31, 0),      # 3: Arcade Green (Octopus body)
-    (0, 0, 31),      # 4: Arcade Blue
-    (31, 31, 0),     # 5: Bright Yellow (Crab body, Octopus eyes)
-    (0, 31, 31),     # 6: Cyan (Squid accent)
-    (31, 0, 31),     # 7: Magenta/Purple (Squid body)
-    (31, 16, 0),     # 8: Bright Orange (Crab claws, explosion embers)
-    (15, 23, 31),    # 9: Steel Blue (Octopus tentacles)
-    (12, 31, 6),     # 10: Lime Green (Octopus highlights)
-    (31, 14, 18),    # 11: Coral/Pink (Squid tentacles)
-    (20, 20, 20),    # 12: Mechanical Gray
-    (26, 18, 31),    # 13: Lavender (Squid details)
-    (31, 24, 0),     # 14: Amber Gold (Explosion flash)
-    (31, 31, 31),    # 15: Intense White Highlight
-]
-
-# Default 16-color Palette 3 (Tank, UFO, and Missiles) in 5-bit RGB
-DEFAULT_P3_RGB5 = [
-    (0, 0, 0),       # 0: Transparent
-    (31, 31, 31),    # 1: Pure White (Cannon tip, dome reflection, laser core)
-    (31, 0, 0),      # 2: Arcade Red (Mystery UFO hull, plunger missile)
-    (0, 31, 0),      # 3: Arcade Green (Player Tank hull)
-    (0, 0, 31),      # 4: Arcade Blue (Missile trail)
-    (31, 31, 0),     # 5: Bright Yellow (UFO portholes, rolling missile)
-    (0, 31, 31),     # 6: Cyan (Tank cannon shaft, UFO portholes, laser glow)
-    (31, 0, 31),     # 7: Magenta/Purple (UFO cockpit dome)
-    (31, 16, 0),     # 8: Bright Orange (UFO rim lights & thrusters)
-    (15, 23, 31),    # 9: Steel Blue (Tank treads)
-    (12, 31, 6),     # 10: Lime Green (Tank cupola highlights)
-    (31, 14, 18),    # 11: Coral/Pink
-    (20, 20, 20),    # 12: Mechanical Gray
-    (26, 18, 31),    # 13: Lavender
-    (31, 24, 0),     # 14: Amber Gold
-    (31, 31, 31),    # 15: Intense White Highlight
-]
-
-# Default Invader & Explosion 12x8 frames (9 frames total = 12x72 sheet)
-DEFAULT_INVADER_FRAMES = [
-    # 0: Squid Frame 0
-    [
-        [0,0,0,0,7,7,7,7,0,0,0,0],
-        [0,0,0,7,7,7,7,7,7,0,0,0],
-        [0,0,7,7,7,7,7,7,7,7,0,0],
-        [0,0,7,7,1,7,7,1,7,7,0,0],
-        [0,0,7,7,7,7,7,7,7,7,0,0],
-        [0,0,0,0,11,0,0,11,0,0,0,0],
-        [0,0,0,11,0,11,11,0,11,0,0,0],
-        [0,0,11,0,11,0,0,11,0,11,0,0],
-    ],
-    # 1: Squid Frame 1
-    [
-        [0,0,0,0,7,7,7,7,0,0,0,0],
-        [0,0,0,7,7,7,7,7,7,0,0,0],
-        [0,0,7,7,7,7,7,7,7,7,0,0],
-        [0,0,7,7,1,7,7,1,7,7,0,0],
-        [0,0,7,7,7,7,7,7,7,7,0,0],
-        [0,0,0,11,11,0,0,11,11,0,0,0],
-        [0,0,11,0,0,11,11,0,0,11,0,0],
-        [0,0,0,11,0,0,0,0,11,0,0,0],
-    ],
-    # 2: Crab Frame 0
-    [
-        [0,0,8,0,0,0,0,8,0,0,0,0],
-        [0,0,0,8,0,0,8,0,0,0,0,0],
-        [0,0,5,5,5,5,5,5,5,0,0,0],
-        [0,5,5,1,5,5,5,1,5,5,0,0],
-        [0,5,5,5,5,5,5,5,5,5,0,0],
-        [8,0,5,5,5,5,5,5,0,8,0,0],
-        [8,0,8,0,0,0,0,8,0,8,0,0],
-        [0,0,0,8,8,0,8,8,0,0,0,0],
-    ],
-    # 3: Crab Frame 1
-    [
-        [0,0,8,0,0,0,0,8,0,0,0,0],
-        [8,0,0,8,0,0,8,0,0,8,0,0],
-        [8,0,5,5,5,5,5,5,0,8,0,0],
-        [5,5,5,1,5,5,5,1,5,5,5,0],
-        [5,5,5,5,5,5,5,5,5,5,5,0],
-        [0,0,5,5,5,5,5,5,5,0,0,0],
-        [0,0,0,8,0,0,8,0,0,0,0,0],
-        [0,0,8,0,0,0,0,8,0,0,0,0],
-    ],
-    # 4: Octopus Frame 0
-    [
-        [0,0,0,0,3,3,3,3,0,0,0,0],
-        [0,0,3,3,3,3,3,3,3,3,0,0],
-        [0,3,3,3,3,3,3,3,3,3,3,0],
-        [0,3,3,5,5,3,3,5,5,3,3,0],
-        [0,3,3,3,3,3,3,3,3,3,3,0],
-        [0,0,9,9,0,0,0,0,9,9,0,0],
-        [0,9,9,0,9,9,9,9,0,9,9,0],
-        [9,0,9,0,0,0,0,0,0,9,0,9],
-    ],
-    # 5: Octopus Frame 1
-    [
-        [0,0,0,0,3,3,3,3,0,0,0,0],
-        [0,0,3,3,3,3,3,3,3,3,0,0],
-        [0,3,3,3,3,3,3,3,3,3,3,0],
-        [0,3,3,5,5,3,3,5,5,3,3,0],
-        [0,3,3,3,3,3,3,3,3,3,3,0],
-        [0,0,0,3,3,3,3,3,3,0,0,0],
-        [0,0,9,9,0,0,0,0,9,9,0,0],
-        [0,9,9,0,0,0,0,0,0,9,9,0],
-    ],
-    # 6: Invader Explosion Frame 0 (Inner core flash)
-    [
-        [0,0,0,0,0,0,0,0,0,0,0,0],
-        [0,0,0,5,1,0,0,1,5,0,0,0],
-        [0,0,5,1,1,5,5,1,1,5,0,0],
-        [0,5,1,1,1,1,1,1,1,1,5,0],
-        [0,5,1,1,1,1,1,1,1,1,5,0],
-        [0,0,5,1,1,5,5,1,1,5,0,0],
-        [0,0,0,5,1,0,0,1,5,0,0,0],
-        [0,0,0,0,0,0,0,0,0,0,0,0],
-    ],
-    # 7: Invader Explosion Frame 1 (Expanding starburst)
-    [
-        [0,0,2,0,0,0,0,0,0,2,0,0],
-        [0,8,0,1,0,0,0,0,1,0,8,0],
-        [0,0,8,1,5,0,0,5,1,8,0,0],
-        [2,1,5,5,1,1,1,1,5,5,1,2],
-        [2,1,5,5,1,1,1,1,5,5,1,2],
-        [0,0,8,1,5,0,0,5,1,8,0,0],
-        [0,8,0,1,0,0,0,0,1,0,8,0],
-        [0,0,2,0,0,0,0,0,0,2,0,0],
-    ],
-    # 8: Invader Explosion Frame 2 (Dissipating outer embers)
-    [
-        [2,0,0,8,0,2,2,0,8,0,0,2],
-        [0,5,0,0,8,0,0,8,0,0,5,0],
-        [8,0,2,0,0,0,0,0,0,2,0,8],
-        [0,2,0,0,0,0,0,0,0,0,2,0],
-        [0,2,0,0,0,0,0,0,0,0,2,0],
-        [8,0,2,0,0,0,0,0,0,2,0,8],
-        [0,5,0,0,8,0,0,8,0,0,5,0],
-        [2,0,0,8,0,2,2,0,8,0,0,2],
-    ],
-]
-
-DEFAULT_TANK_16X16 = [
-    [0,0,0,0,0,0,0,1, 1,0,0,0,0,0,0,0], # Row 0: Cannon tip (White)
-    [0,0,0,0,0,0,0,6, 6,0,0,0,0,0,0,0], # Row 1: Cannon shaft (Cyan)
-    [0,0,0,0,0,0,0,6, 6,0,0,0,0,0,0,0], # Row 2: Cannon shaft
-    [0,0,0,0,0,0,10,3, 3,10,0,0,0,0,0,0], # Row 3: Cupola (Lime/Green)
-    [0,0,0,0,0,10,3,3, 3,3,10,0,0,0,0,0], # Row 4: Cupola base
-    [0,0,0,0,3,3,3,3,  3,3,3,3,0,0,0,0], # Row 5: Upper hull
-    [0,0,0,3,3,3,3,3,  3,3,3,3,3,0,0,0], # Row 6: Upper hull
-    [0,0,3,3,3,3,3,3,  3,3,3,3,3,3,0,0], # Row 7: Upper hull
-    [0,3,3,3,3,3,3,3,  3,3,3,3,3,3,3,0], # Row 8: Main chassis
-    [3,3,3,3,3,3,3,3,  3,3,3,3,3,3,3,3], # Row 9: Main chassis (16px)
-    [3,3,3,3,3,3,3,3,  3,3,3,3,3,3,3,3], # Row 10: Main chassis
-    [3,3,3,3,3,3,3,3,  3,3,3,3,3,3,3,3], # Row 11: Main chassis
-    [9,9,9,9,9,9,9,9,  9,9,9,9,9,9,9,9], # Row 12: Treads (Steel Blue)
-    [9,1,9,9,1,9,9,1,  9,9,1,9,9,1,9,9], # Row 13: Wheels / tread pins
-    [9,9,9,9,9,9,9,9,  9,9,9,9,9,9,9,9], # Row 14: Treads bottom
-    [0,0,0,0,0,0,0,0,  0,0,0,0,0,0,0,0], # Row 15: Ground clearance
-]
-
-DEFAULT_UFO_16X16 = [
-    [0,0,0,0,0,0,0,0,  0,0,0,0,0,0,0,0], # Row 0
-    [0,0,0,0,0,0,0,0,  0,0,0,0,0,0,0,0], # Row 1
-    [0,0,0,0,0,1,1,1,  1,1,1,0,0,0,0,0], # Row 2: Dome reflection
-    [0,0,0,0,7,7,7,7,  7,7,7,7,0,0,0,0], # Row 3: Cockpit dome (Magenta)
-    [0,0,0,2,2,2,2,2,  2,2,2,2,2,0,0,0], # Row 4: Saucer slope
-    [0,0,2,2,2,2,2,2,  2,2,2,2,2,2,0,0], # Row 5: Saucer slope
-    [0,2,2,2,2,2,2,2,  2,2,2,2,2,2,2,0], # Row 6: Saucer rim
-    [2,2,8,2,2,8,2,2,  2,2,8,2,2,8,2,2], # Row 7: Upper rim lights
-    [2,5,2,6,2,5,2,6,  2,5,2,6,2,5,2,2], # Row 8: Porthole lights (Yellow/Cyan)
-    [2,2,2,2,2,2,2,2,  2,2,2,2,2,2,2,2], # Row 9: Lower rim
-    [0,2,2,2,2,2,2,2,  2,2,2,2,2,2,2,0], # Row 10: Inward slope
-    [0,0,2,2,2,2,2,2,  2,2,2,2,2,2,0,0], # Row 11: Inward slope
-    [0,0,0,8,0,0,8,0,  0,8,0,0,8,0,0,0], # Row 12: Thrusters (Orange)
-    [0,0,0,0,0,0,0,0,  0,0,0,0,0,0,0,0], # Row 13
-    [0,0,0,0,0,0,0,0,  0,0,0,0,0,0,0,0], # Row 14
-    [0,0,0,0,0,0,0,0,  0,0,0,0,0,0,0,0], # Row 15
-]
-
-def ensure_default_pngs(invaders_png_path, sprites_png_path):
-    if not os.path.exists(invaders_png_path):
-        inv_pixels = []
-        for frame in DEFAULT_INVADER_FRAMES:
-            inv_pixels.extend(frame)
-        p2_rgb8 = [rgb5_to_rgb8(*c) for c in DEFAULT_P2_RGB5]
-        write_indexed_png(invaders_png_path, 12, 72, inv_pixels, p2_rgb8)
-        print(f"  [+] Seeded default indexed PNG: {invaders_png_path} (12x72, Palette 2)")
-
-    if not os.path.exists(sprites_png_path):
-        spr_pixels = DEFAULT_TANK_16X16 + DEFAULT_UFO_16X16
-        p3_rgb8 = [rgb5_to_rgb8(*c) for c in DEFAULT_P3_RGB5]
-        write_indexed_png(sprites_png_path, 16, 32, spr_pixels, p3_rgb8)
-        print(f"  [+] Seeded default indexed PNG: {sprites_png_path} (16x32, Palette 3)")
 
 # -----------------------------------------------------------------------------
 # 3. Palette & Invader Bitmap Generation
@@ -966,12 +735,9 @@ def main():
     args = parser.parse_args()
 
     os.makedirs(args.outdir, exist_ok=True)
-    os.makedirs(args.assets_dir, exist_ok=True)
 
     invaders_png = os.path.join(args.assets_dir, "invaders.png")
     sprites_png = os.path.join(args.assets_dir, "sprites.png")
-
-    ensure_default_pngs(invaders_png, sprites_png)
 
     w_inv, h_inv, inv_pixels, p2_rgb8 = read_indexed_png(invaders_png)
     if (w_inv, h_inv) != (12, 72):

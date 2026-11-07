@@ -70,14 +70,13 @@ def pack_prg(output_path, entry_point, segments):
 
             length = len(data)
             if length == 0:
-                print(f"    [{idx}] Segment ${seg_id:02X}:${offset:04X}: EMPTY (skipped)")
-                continue
+                raise ValueError(f"Segment data file is empty (0 bytes): {filepath}")
 
             if length > 0xFFFF:
                 raise ValueError(f"Segment data {filepath} size {length} bytes exceeds 65535 byte limit.")
 
             if offset + length > 0x10000:
-                print(f"    WARNING: Segment ${seg_id:02X}:${offset:04X} size {length} bytes wraps past 64KB boundary!", file=sys.stderr)
+                raise ValueError(f"Segment ${seg_id:02X}:${offset:04X} size {length} bytes wraps past 64KB boundary.")
 
             seg_hdr = struct.pack("<HBH", offset, seg_id, length)
             f_out.write(seg_hdr)

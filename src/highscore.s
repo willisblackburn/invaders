@@ -175,13 +175,6 @@ highscore_insert:
 @do_insert:
         ldy     tmp_x                   ; Y = insertion offset
 
-        ; Check if player_initials has valid uppercase initials
-        lda     player_initials
-        cmp     #'A'
-        bcc     @default_initials
-        cmp     #'Z'+1
-        bcs     @default_initials
-
         ; Copy player_initials (3 bytes)
         lda     player_initials
         sta     hiscore_table, y
@@ -189,17 +182,7 @@ highscore_insert:
         sta     hiscore_table+1, y
         lda     player_initials+2
         sta     hiscore_table+2, y
-        bra     @write_score
 
-@default_initials:
-        lda     #'N'
-        sta     hiscore_table, y
-        lda     #'E'
-        sta     hiscore_table+1, y
-        lda     #'W'
-        sta     hiscore_table+2, y
-
-@write_score:
         lda     player_score
         sta     hiscore_table+3, y
         lda     player_score+1

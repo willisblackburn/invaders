@@ -24,9 +24,10 @@ import struct
 import subprocess
 import glob
 
-SIMULATOR_BIN = "/Users/wboyce/git/vc83computer/simulator/build/vc83_sim"
-SD_IMAGE = "/Users/wboyce/git/invaders/build/sd.img"
-SCREENSHOT_DIR = "/Users/wboyce/git/invaders/build/screenshots_m5_challenger"
+PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+SIMULATOR_BIN = os.environ.get("VC83_SIM", os.path.abspath(os.path.join(PROJECT_ROOT, "..", "vc83computer", "simulator", "build", "vc83_sim")))
+SD_IMAGE = os.path.join(PROJECT_ROOT, "build", "vc83", "invaders.img")
+SCREENSHOT_DIR = os.path.join(PROJECT_ROOT, "build", "screenshots_m5_challenger")
 AUTOMATION_PORT = 8388
 HOST = "127.0.0.1"
 
@@ -95,12 +96,14 @@ def wait_for_new_frame(sock, screenshot_dir, known_files, timeout=6.0):
     return None
 
 def run_m5_adversarial_suite():
+    if not os.path.exists(SIMULATOR_BIN):
+        raise FileNotFoundError(f"Simulator binary not found at {SIMULATOR_BIN}")
+    if not os.path.exists(SD_IMAGE):
+        raise FileNotFoundError(f"SD image not found at {SD_IMAGE}. Run 'make vc83' first.")
+
     os.makedirs(SCREENSHOT_DIR, exist_ok=True)
     for f in glob.glob(os.path.join(SCREENSHOT_DIR, "*.bmp")):
-        try:
-            os.remove(f)
-        except OSError:
-            pass
+        os.remove(f)
 
     cmd = [
         SIMULATOR_BIN,
@@ -308,12 +311,6 @@ def run_m5_adversarial_suite():
             if margin_px > 100:
                 results["esc_title_to_basic"] = True
                 print("[M5_CHALLENGER] Cleanly reloaded BASIC via API_EXEC upon pressing ESC on Title Screen!")
-            else:
-                # Also check middle of screen for BASIC prompt
-                mid_px = b_frame.count_active_pixels_in_rect(10, 10, 200, 100)
-                print(f"[M5_CHALLENGER] Text mode active pixels: {mid_px}")
-                if mid_px > 200:
-                    results["esc_title_to_basic"] = True
 
     finally:
         if sock:
@@ -339,7 +336,8 @@ def run_m5_adversarial_suite():
 
 if __name__ == "__main__":
     res = run_m5_adversarial_suite()
-    # Exit with error code if any critical test failed
-    if not res["title_screen_cleared_properly"]:
+    failed = [k for k, v in res.items() if k != "observations" and not v]
+    if failed:
+        print(f"FATAL: Failed checks: {', '.join(failed)}")
         sys.exit(2)
     sys.exit(0)

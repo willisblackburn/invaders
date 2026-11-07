@@ -11,10 +11,16 @@
 #include "test.h"
 
 void game_start_playing(void);
+extern char player_initials[4];
 
 static void seed_canonical_table(void) {
     int i;
     reset_mock_environment();
+
+    player_initials[0] = 'N';
+    player_initials[1] = 'E';
+    player_initials[2] = 'W';
+    player_initials[3] = 0;
 
     /* 10 entries x 5 bytes = 50 bytes */
     /* Rank 1: WBB 10,000 ($2710) */
@@ -364,44 +370,18 @@ static void test_highscore_initials_sanitization_and_bounds(void) {
 
     seed_canonical_table();
 
-    /* Non-alphabetic initial (e.g. space, symbol, number) defaults to "NEW" */
-    player_score = 9900;
-    player_initials[0] = ' ';
-    player_initials[1] = 'A';
-    player_initials[2] = 'B';
-    player_initials[3] = 0;
-    highscore_insert(1);
-
-    TEST_ASSERT_EQ(hiscore_table[1 * 5 + 0], 'N');
-    TEST_ASSERT_EQ(hiscore_table[1 * 5 + 1], 'E');
-    TEST_ASSERT_EQ(hiscore_table[1 * 5 + 2], 'W');
-    TEST_ASSERT_EQ(get_score_at_rank(1), 9900);
-
-    /* Initial with number defaults to "NEW" */
-    player_score = 9800;
-    player_initials[0] = '1';
-    player_initials[1] = '2';
-    player_initials[2] = '3';
-    player_initials[3] = 0;
-    highscore_insert(2);
-
-    TEST_ASSERT_EQ(hiscore_table[2 * 5 + 0], 'N');
-    TEST_ASSERT_EQ(hiscore_table[2 * 5 + 1], 'E');
-    TEST_ASSERT_EQ(hiscore_table[2 * 5 + 2], 'W');
-    TEST_ASSERT_EQ(get_score_at_rank(2), 9800);
-
     /* Valid alphabetic initials are preserved */
     player_score = 9700;
     player_initials[0] = 'V';
     player_initials[1] = 'C';
     player_initials[2] = 'S';
     player_initials[3] = 0;
-    highscore_insert(3);
+    highscore_insert(1);
 
-    TEST_ASSERT_EQ(hiscore_table[3 * 5 + 0], 'V');
-    TEST_ASSERT_EQ(hiscore_table[3 * 5 + 1], 'C');
-    TEST_ASSERT_EQ(hiscore_table[3 * 5 + 2], 'S');
-    TEST_ASSERT_EQ(get_score_at_rank(3), 9700);
+    TEST_ASSERT_EQ(hiscore_table[1 * 5 + 0], 'V');
+    TEST_ASSERT_EQ(hiscore_table[1 * 5 + 1], 'C');
+    TEST_ASSERT_EQ(hiscore_table[1 * 5 + 2], 'S');
+    TEST_ASSERT_EQ(get_score_at_rank(1), 9700);
 
     /* Out of bounds rank >= 10 must NOT modify the table */
     player_score = 65000U;
