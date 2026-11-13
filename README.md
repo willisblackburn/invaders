@@ -116,7 +116,7 @@ At runtime on VC83, the CPU's address space and 4 KB memory windows (`BANK_SELEC
 
 ### 2. VCGA 4-Layer Graphics & Palette Architecture (VC83)
 
-All four VCGA layers are framed in a centered `640×400` active window (`X = 40, Y = 40` on the `720×480` display) with 2× horizontal and vertical pixel stretch (`320×200` logical coordinate space):
+All four VCGA layers are framed in a centered `640×400` active window (`X = 104, Y = 40` on the `848×480` display) with 2× horizontal and vertical pixel stretch (`320×200` logical coordinate space):
 
 | Layer / Group | Mode & Depth | Logical Region | VRAM Offset | Palette | Purpose |
 | :--- | :--- | :--- | :--- | :--- | :--- |

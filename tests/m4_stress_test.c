@@ -26,7 +26,7 @@ static unsigned char get_sprite_flags(int sprite_idx) {
 #define SPRITE_ENABLE 0x80
 
 /* ==============================================================================
- * Test 1: Hardware Sprite Coordinates & Register Mapping ($40 + 2X, $40 + 2Y)
+ * Test 1: Hardware Sprite Coordinates & Register Mapping (104 + 2X, 40 + 2Y)
  * ============================================================================== */
 static void test_sprite_coordinates_stress(void) {
     PRINT_TEST_NAME();
@@ -39,19 +39,19 @@ static void test_sprite_coordinates_stress(void) {
     player_x = 152;
     player_y = 184;
     update_player_sprite();
-    TEST_ASSERT_EQ(get_sprite_x(0), 40 + (152 * 2)); /* 344 */
-    TEST_ASSERT_EQ(get_sprite_y(0), 40 + (184 * 2)); /* 408 */
+    TEST_ASSERT_EQ(get_sprite_x(0), 104 + (152 * 2)); /* 408 */
+    TEST_ASSERT_EQ(get_sprite_y(0), 40 + (184 * 2));  /* 408 */
     TEST_ASSERT_TRUE(get_sprite_flags(0) & SPRITE_ENABLE);
 
     /* Min boundary */
     player_x = TANK_MIN_X; /* 16 */
     update_player_sprite();
-    TEST_ASSERT_EQ(get_sprite_x(0), 40 + (16 * 2));  /* 72 */
+    TEST_ASSERT_EQ(get_sprite_x(0), 104 + (16 * 2));  /* 136 */
 
     /* Max boundary */
     player_x = TANK_MAX_X; /* 288 */
     update_player_sprite();
-    TEST_ASSERT_EQ(get_sprite_x(0), 40 + (288 * 2)); /* 616 */
+    TEST_ASSERT_EQ(get_sprite_x(0), 104 + (288 * 2)); /* 680 */
 
     /* Tank Destroyed -> Sprite Disabled */
     player_alive = 0;
@@ -65,14 +65,14 @@ static void test_sprite_coordinates_stress(void) {
     /* Start edge left */
     ufo_x = 0;
     update_ufo_sprite();
-    TEST_ASSERT_EQ(get_sprite_x(4), 40);             /* 40 */
-    TEST_ASSERT_EQ(get_sprite_y(4), 40 + (12 * 2));  /* 64 */
+    TEST_ASSERT_EQ(get_sprite_x(4), 104);             /* 104 */
+    TEST_ASSERT_EQ(get_sprite_y(4), 40 + (12 * 2));   /* 64 */
     TEST_ASSERT_TRUE(get_sprite_flags(4) & SPRITE_ENABLE);
 
     /* End edge right */
     ufo_x = 320;
     update_ufo_sprite();
-    TEST_ASSERT_EQ(get_sprite_x(4), 40 + 640);       /* 680 */
+    TEST_ASSERT_EQ(get_sprite_x(4), 104 + 640);       /* 744 */
     TEST_ASSERT_EQ(get_sprite_y(4), 64);
 
     /* UFO Inactive */
@@ -105,23 +105,23 @@ static void test_sprite_coordinates_stress(void) {
 
     update_missile_sprites();
 
-    /* Player missile: S_X = (40 - 6) + 318 = 352, S_Y = 40 + 360 = 400 */
-    TEST_ASSERT_EQ(get_sprite_x(8), 352);
+    /* Player missile: S_X = (104 - 6) + 318 = 416, S_Y = 40 + 360 = 400 */
+    TEST_ASSERT_EQ(get_sprite_x(8), 416);
     TEST_ASSERT_EQ(get_sprite_y(8), 400);
     TEST_ASSERT_TRUE(get_sprite_flags(8) & SPRITE_ENABLE);
 
-    /* Alien missile 0: S_X = (40 - 6) + 96 = 130, S_Y = 40 + 200 = 240 */
-    TEST_ASSERT_EQ(get_sprite_x(9), 130);
+    /* Alien missile 0: S_X = (104 - 6) + 96 = 194, S_Y = 40 + 200 = 240 */
+    TEST_ASSERT_EQ(get_sprite_x(9), 194);
     TEST_ASSERT_EQ(get_sprite_y(9), 240);
     TEST_ASSERT_TRUE(get_sprite_flags(9) & SPRITE_ENABLE);
 
-    /* Alien missile 1: S_X = (40 - 6) + 240 = 274, S_Y = 40 + 300 = 340 */
-    TEST_ASSERT_EQ(get_sprite_x(10), 274);
+    /* Alien missile 1: S_X = (104 - 6) + 240 = 338, S_Y = 40 + 300 = 340 */
+    TEST_ASSERT_EQ(get_sprite_x(10), 338);
     TEST_ASSERT_EQ(get_sprite_y(10), 340);
     TEST_ASSERT_TRUE(get_sprite_flags(10) & SPRITE_ENABLE);
 
-    /* Alien missile 2: S_X = (40 - 6) + 500 = 534, S_Y = 40 + 320 = 360 */
-    TEST_ASSERT_EQ(get_sprite_x(11), 534);
+    /* Alien missile 2: S_X = (104 - 6) + 500 = 598, S_Y = 40 + 320 = 360 */
+    TEST_ASSERT_EQ(get_sprite_x(11), 598);
     TEST_ASSERT_EQ(get_sprite_y(11), 360);
     TEST_ASSERT_TRUE(get_sprite_flags(11) & SPRITE_ENABLE);
 

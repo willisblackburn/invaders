@@ -98,6 +98,8 @@ graphics_init:
         lda     #STRETCH_2X
         sta     VCGA_L0_BASE + L_STRETCH
         stz     VCGA_L0_BASE + L_COLOR_SHIFT
+        stz     VCGA_L0_BASE + L_HSCROLL
+        stz     VCGA_L0_BASE + L_VSCROLL
 
         ; Clear full Layer 0 VRAM tilemap (4096 bytes at $80:0000) with Space ($20)
         set_dst_ptr L0_VRAM_OFFSET, $80
@@ -200,6 +202,8 @@ graphics_init:
         lda     #STRETCH_2X
         sta     VCGA_L1_BASE + L_STRETCH
         stz     VCGA_L1_BASE + L_COLOR_SHIFT
+        stz     VCGA_L1_BASE + L_HSCROLL
+        stz     VCGA_L1_BASE + L_VSCROLL
 
         ; Populate Initial 4 Bunker Shapes in Layer 1 VRAM
         jsr     shields_init
@@ -236,6 +240,8 @@ graphics_init:
         lda     #STRETCH_2X
         sta     VCGA_L2_BASE + L_STRETCH
         stz     VCGA_L2_BASE + L_COLOR_SHIFT
+        stz     VCGA_L2_BASE + L_HSCROLL
+        stz     VCGA_L2_BASE + L_VSCROLL
 
         ; Clear Layer 2 Playfield (24,320 bytes to 0)
         jsr     graphics_clear_layer2
@@ -273,13 +279,15 @@ graphics_init:
         sta     VCGA_L3_BASE + L_STRETCH
         lda     #16
         sta     VCGA_L3_BASE + L_COLOR_SHIFT
+        stz     VCGA_L3_BASE + L_HSCROLL
+        stz     VCGA_L3_BASE + L_VSCROLL
 
         ; Clear and procedurally generate Layer 3 Starfield
         jsr     generate_procedural_starfield
 
         ; 9. Setup Hardware Sprites (0..31) using Palette 3
         ; Initialize Group 0: 16x16 Melded Player Tank (Sprites 0..3)
-        lda     #<(ACTIVE_X + (((LOGICAL_WIDTH / 2) - 8) * 2))  ; Initial player X (screen centered = 344)
+        lda     #<(ACTIVE_X + (((LOGICAL_WIDTH / 2) - 8) * 2))  ; Initial player X (screen centered = 408)
         sta     VCGA_SPRITE_BASE + (SPRITE_TANK_ROOT * SPRITE_STRIDE) + S_X
         lda     #>(ACTIVE_X + (((LOGICAL_WIDTH / 2) - 8) * 2))
         sta     VCGA_SPRITE_BASE + (SPRITE_TANK_ROOT * SPRITE_STRIDE) + S_X + 1
@@ -852,7 +860,7 @@ update_player_sprite:
         sta     VCGA_SPRITE_BASE + (SPRITE_TANK_ROOT * SPRITE_STRIDE) + S_FLAGS
         rts
 @alive:
-        ; Transform player_x (0..319) to screen coordinate: 40 + (player_x * 2)
+        ; Transform player_x (0..319) to screen coordinate: ACTIVE_X + (player_x * 2)
         lda     player_x
         asl
         sta     tmp1
@@ -895,7 +903,7 @@ update_ufo_sprite:
 
         lda     ufo_active
         beq     @inactive
-        ; Transform ufo_x (0..320) to screen coordinate: 40 + (ufo_x * 2)
+        ; Transform ufo_x (0..320) to screen coordinate: ACTIVE_X + (ufo_x * 2)
         lda     ufo_x
         asl
         sta     tmp1
@@ -944,7 +952,7 @@ update_missile_sprites:
         lda     p_missile_active
         beq     @p_missile_off
 
-        ; Transform p_missile_x to screen coordinate: 40 + (p_missile_x * 2)
+        ; Transform p_missile_x to screen coordinate: (ACTIVE_X - 6) + (p_missile_x * 2)
         lda     p_missile_x
         asl
         sta     tmp1
@@ -1007,7 +1015,7 @@ update_missile_sprites:
         asl                             ; Coordinate word index (x * 2)
         tax
 
-        ; Transform im_x to screen coordinate: 40 + (im_x * 2)
+        ; Transform im_x to screen coordinate: (ACTIVE_X - 6) + (im_x * 2)
         lda     im_x, x
         asl
         sta     tmp1

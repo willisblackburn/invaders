@@ -18,8 +18,8 @@ BANK_KEYBOARD       = $E0           ; Hardware Keyboard Matrix ($E0000) -> Windo
 SHIELD_BUF_BASE     = $A000         ; Shield 2bpp bitmap mapped into Window A
 
 ; --- Screen & Layer Geometry ---
-ACTIVE_X            = 40            ; 720x480 active area X offset
-ACTIVE_Y            = 40            ; 720x480 active area Y offset
+ACTIVE_X            = 104           ; 848x480 active area X offset
+ACTIVE_Y            = 40            ; 848x480 active area Y offset
 STRETCH_2X          = $05           ; 2x Horizontal (1) | 2x Vertical (1 << 2)
 
 ; --- Layer 0: HUD Tilemap (40x25, 4bpp, Bank $A2) ---
@@ -65,7 +65,7 @@ L_WIDTH             = 4         ; 16-bit unsigned width
 L_HEIGHT            = 6         ; 16-bit unsigned height
 L_BASE_ADDR         = 8         ; 16-bit word address (VRAM offset >> 3)
 L_STRIDE            = 10        ; 16-bit word stride (line stride >> 3)
-L_MODE              = 12        ; 8-bit mode (0=Off, 1=Bitmap, 2=Tilemap)
+L_MODE              = 12        ; 8-bit mode (bit 0: enable, bit 1: tilemap, bits 3:2: attr_mode)
 L_ATTR              = 13        ; 8-bit attributes
 L_STRETCH           = 14        ; 8-bit stretch (bits 1:0 width, bits 3:2 height)
 L_COLOR_SHIFT       = 15        ; 8-bit color shift
@@ -75,7 +75,7 @@ L_VSCROLL           = 17        ; 8-bit vertical sub-tile scroll (0-7)
 ; Layer Modes
 LAYER_MODE_OFF      = 0
 LAYER_MODE_BITMAP   = 1
-LAYER_MODE_TILEMAP  = 2
+LAYER_MODE_TILEMAP  = 3
 
 ; Attributes Register Bitfields
 ATTR_BPP_8          = 0

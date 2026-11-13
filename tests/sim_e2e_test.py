@@ -24,7 +24,7 @@ HOST = "127.0.0.1"
 def log(msg):
     print(f"[sim_e2e_test] {msg}", flush=True)
 
-def verify_bmp(filepath, mode="gameplay", expected_w=720, expected_h=480, min_colors=12, min_active_pixels=15000):
+def verify_bmp(filepath, mode="gameplay", expected_w=848, expected_h=480, min_colors=12, min_active_pixels=15000):
     if not os.path.exists(filepath):
         log(f"ERROR: BMP file does not exist: {filepath}")
         return False
@@ -46,7 +46,7 @@ def verify_bmp(filepath, mode="gameplay", expected_w=720, expected_h=480, min_co
             return False
         pixel_data = f.read()
 
-    row_stride = expected_w * 3  # 2160 bytes, evenly divisible by 4
+    row_stride = expected_w * 3  # 2544 bytes, evenly divisible by 4
     colors = set()
     active_non_black = 0
     margin_non_black = 0
@@ -74,7 +74,7 @@ def verify_bmp(filepath, mode="gameplay", expected_w=720, expected_h=480, min_co
             if color != (0, 0, 0):
                 if is_margin_y:
                     margin_non_black += 1
-                elif 40 <= x < 680 and is_active_y:
+                elif 104 <= x < 744 and is_active_y:
                     active_non_black += 1
                     if 40 <= y <= 80:
                         band_pixels["HUD"] += 1
@@ -88,13 +88,13 @@ def verify_bmp(filepath, mode="gameplay", expected_w=720, expected_h=480, min_co
                     # Screen integrity checks
                     if 72 <= y < 88:
                         row2_non_black += 1
-                    if 88 <= y < 104 and 216 <= x < 504:
+                    if 88 <= y < 104 and 280 <= x < 568:
                         title_hdr_non_black += 1
-                    if 120 <= y < 312 and 376 <= x < 648:
+                    if 120 <= y < 312 and 440 <= x < 712:
                         hiscore_table_non_black += 1
-                    if 376 <= y < 392 and 180 <= x < 520:
+                    if 376 <= y < 392 and 244 <= x < 584:
                         esc_prompt_non_black += 1
-                    if 152 <= y < 312 and 560 <= x < 648:
+                    if 152 <= y < 312 and 624 <= x < 712:
                         hiscore_residue_non_black += 1
 
     # 1. Palette color diversity check
@@ -161,7 +161,7 @@ def wait_for_new_screenshot(screenshot_dir, known_files, timeout=5.0):
             latest = sorted(list(new_files))[-1]
             # Wait for file write to complete
             for _ in range(50):
-                if os.path.exists(latest) and os.path.getsize(latest) == 54 + (720 * 480 * 3):
+                if os.path.exists(latest) and os.path.getsize(latest) == 54 + (848 * 480 * 3):
                     return latest
                 time.sleep(0.02)
         time.sleep(0.05)
