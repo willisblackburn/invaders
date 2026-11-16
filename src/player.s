@@ -110,7 +110,22 @@ player_kill:
 :
         lda     #70
         sta     player_die_timer
-        jsr     sfx_play_tank_explosion
+
+        ; Clear all active player and invader missiles
+        jsr     missiles_init
+
+        ; Cancel any active burst before hiding UFO/Tank sprites
+        stz     exp_active
+
+        ; Despawn and silence any active UFO and mystery score popup
+        stz     ufo_active
+        jsr     sfx_stop_ufo
+        jsr     ufo_clear_popup
+        jsr     update_ufo_sprite
+
+        ; Hide intact tank sprite, then spawn 4-sprite tank explosion burst
         jsr     update_player_sprite
+        jsr     explosions_spawn_tank
+        jsr     sfx_play_tank_explosion
         jsr     hud_update_lives
         rts

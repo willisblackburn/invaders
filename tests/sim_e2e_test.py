@@ -56,6 +56,9 @@ def verify_bmp(filepath, mode="gameplay", expected_w=848, expected_h=480, min_co
     hiscore_residue_non_black = 0
     title_hdr_non_black = 0
     hiscore_table_non_black = 0
+    credit_non_black = 0
+    level_banner_top_non_black = 0
+    tank_x_cols = set()
 
     # BMP pixel rows are bottom-up: file row 0 corresponds to screen Y = 479
     for y in range(expected_h):
@@ -84,6 +87,8 @@ def verify_bmp(filepath, mode="gameplay", expected_w=848, expected_h=480, min_co
                         band_pixels["Shields"] += 1
                     elif 395 <= y <= 425:
                         band_pixels["Tank"] += 1
+                        if 408 <= y < 424:
+                            tank_x_cols.add(x)
 
                     # Screen integrity checks
                     if 72 <= y < 88:
@@ -96,6 +101,10 @@ def verify_bmp(filepath, mode="gameplay", expected_w=848, expected_h=480, min_co
                         esc_prompt_non_black += 1
                     if 152 <= y < 312 and 624 <= x < 712:
                         hiscore_residue_non_black += 1
+                    if 424 <= y < 440 and 552 <= x < 696:
+                        credit_non_black += 1
+                    if 232 <= y < 240 and 360 <= x < 472:
+                        level_banner_top_non_black += 1
 
     # 1. Palette color diversity check
     if len(colors) < min_colors:
@@ -114,7 +123,25 @@ def verify_bmp(filepath, mode="gameplay", expected_w=848, expected_h=480, min_co
         log(f"ERROR: Active area has only {active_non_black} non-black pixels (minimum {min_active_pixels})")
         return False
 
-    # 4. Mode-specific integrity and band checks
+    # 4. Credit counter must never appear on any screen
+    if credit_non_black >= 30:
+        log(f"ERROR: Unexpected credit counter pixels on Row 24 right: {credit_non_black} px (expected < 30)")
+        return False
+
+    tank_centroid_x = 0.0
+    curr_seg = []
+    for x in sorted(tank_x_cols):
+        if not curr_seg or x == curr_seg[-1] + 1:
+            curr_seg.append(x)
+        else:
+            if len(curr_seg) >= 20:
+                tank_centroid_x = (curr_seg[0] + curr_seg[-1]) / 2.0
+                break
+            curr_seg = [x]
+    if tank_centroid_x == 0.0 and len(curr_seg) >= 20:
+        tank_centroid_x = (curr_seg[0] + curr_seg[-1]) / 2.0
+
+    # 5. Mode-specific integrity and band checks
     if mode == "title":
         if row2_non_black > 200:
             log(f"ERROR: Corrupt ASCII countdown detected on Title Screen Row 2: {row2_non_black} px (expected < 100 starfield pixels)")
@@ -125,12 +152,15 @@ def verify_bmp(filepath, mode="gameplay", expected_w=848, expected_h=480, min_co
         if hiscore_table_non_black < 3000:
             log(f"ERROR: High score table missing: {hiscore_table_non_black} px (expected >= 3000)")
             return False
-    elif mode == "gameplay":
+    elif mode in ("level_intro", "gameplay"):
         if band_pixels["Shields"] < 3000:
             log(f"ERROR: Shields band has only {band_pixels['Shields']} pixels (expected >= 3000 bunker pixels)")
             return False
         if band_pixels["Invaders"] < 5000:
             log(f"ERROR: Invaders band has only {band_pixels['Invaders']} pixels (expected >= 5000 invader pixels)")
+            return False
+        if band_pixels["Tank"] < 150 or tank_centroid_x == 0.0:
+            log(f"ERROR: Tank sprite missing in band ({band_pixels['Tank']} pixels, cx={tank_centroid_x})")
             return False
         if esc_prompt_non_black > 300:
             log(f"ERROR: Title Screen text not cleared during gameplay: Row 21 ('ESC TO EXIT TO BASIC') has {esc_prompt_non_black} px (expected < 100 starfield pixels)")
@@ -142,8 +172,24 @@ def verify_bmp(filepath, mode="gameplay", expected_w=848, expected_h=480, min_co
             log(f"ERROR: Corrupt Row 2 residue detected during gameplay: {row2_non_black} px (expected < 100 starfield pixels)")
             return False
 
-    log(f"Verified BMP {filepath}: {width}x{abs(height)}, {len(colors)} colors, {active_non_black} active px, "
-        f"Shields: {band_pixels['Shields']} px, Invaders: {band_pixels['Invaders']} px, HUD: {band_pixels['HUD']} px, Tank: {band_pixels['Tank']} px")
+        if mode == "level_intro":
+            if level_banner_top_non_black < 80:
+                log(f"ERROR: Centered 'LEVEL 1' banner missing on Row 12 during intro: {level_banner_top_non_black} px (expected >= 80)")
+                return False
+            if not (416.0 <= tank_centroid_x <= 432.0):
+                log(f"ERROR: Tank moved during pre-level intro: centroid X={tank_centroid_x:.1f} (expected centered ~424)")
+                return False
+        else:
+            if level_banner_top_non_black >= 30:
+                log(f"ERROR: 'LEVEL 1' banner was not cleared after intro: {level_banner_top_non_black} px (expected < 30)")
+                return False
+            if tank_centroid_x > 405.0:
+                log(f"ERROR: Tank did not move left during active gameplay: centroid X={tank_centroid_x:.1f} (expected <= 405)")
+                return False
+
+    log(f"Verified BMP ({mode}) {filepath}: {width}x{abs(height)}, {len(colors)} colors, {active_non_black} active px, "
+        f"Shields: {band_pixels['Shields']} px, Invaders: {band_pixels['Invaders']} px, HUD: {band_pixels['HUD']} px, "
+        f"Tank: {band_pixels['Tank']} px (cx={tank_centroid_x:.1f}), BannerTop: {level_banner_top_non_black} px, Credit: {credit_non_black} px")
     return True
 
 def trigger_snapshot(screenshot_dir):
@@ -264,33 +310,44 @@ def main():
             sys.exit(1)
         log(f"Captured Title Screen: {title_bmp}")
 
-        # 6. Start game (Press SPACE)
+        # 6. Start game (Press SPACE) and verify 1500 ms "LEVEL 1" intro banner & frozen controls
         log("Sending SPACE to start game...")
         send_cmd("keydown space")
-        time.sleep(0.2)
+        time.sleep(0.12)
         send_cmd("keyup space")
-        time.sleep(0.5)
 
-        # 7. Move Player Tank Left and Right
-        log("Moving player tank LEFT...")
+        log("Pressing LEFT during 1.5s pre-level intro (tank must remain centered)...")
         send_cmd("keydown left")
-        time.sleep(0.2)
+        time.sleep(0.15)
         send_cmd("keyup left")
 
-        log("Moving player tank RIGHT...")
-        send_cmd("keydown right")
-        time.sleep(0.2)
-        send_cmd("keyup right")
+        log("Capturing Pre-Level 'LEVEL 1' Intro snapshot...")
+        known_files = set(glob.glob(os.path.join(SCREENSHOT_DIR, "frame_*.bmp")))
+        trigger_snapshot(SCREENSHOT_DIR)
+        intro_bmp = wait_for_new_screenshot(SCREENSHOT_DIR, known_files, timeout=5.0)
+        if not intro_bmp or not verify_bmp(intro_bmp, mode="level_intro"):
+            log("FATAL: Pre-level 'LEVEL 1' intro snapshot failed or timed out.")
+            sys.exit(1)
+        log(f"Captured Pre-Level Intro Screen: {intro_bmp}")
 
-        # 8. Fire Player Missile
+        # 7. Wait for remaining 1.5s pre-level intro countdown to expire
+        log("Waiting 1.6s for 90-frame pre-level intro timer to expire...")
+        time.sleep(1.6)
+
+        # 8. Move Player Tank Left and Fire Player Missile in active gameplay
+        log("Moving player tank LEFT during active gameplay...")
+        send_cmd("keydown left")
+        time.sleep(0.35)
+        send_cmd("keyup left")
+
         log("Firing player missile (SPACE)...")
         send_cmd("keydown space")
         time.sleep(0.1)
         send_cmd("keyup space")
         time.sleep(0.3)
 
-        # 9. Let game run for 0.5s for invader animation steps
-        time.sleep(0.5)
+        # 9. Let game run for 0.4s for invader animation steps
+        time.sleep(0.4)
 
         # 10. Capture Gameplay snapshot
         log("Capturing Active Gameplay snapshot...")
@@ -300,8 +357,8 @@ def main():
         if not gameplay_bmp or not verify_bmp(gameplay_bmp, mode="gameplay"):
             log("FATAL: Gameplay snapshot verification failed or timed out.")
             sys.exit(1)
-        if gameplay_bmp == title_bmp:
-            log("FATAL: Gameplay snapshot is identical to Title snapshot file.")
+        if gameplay_bmp in (title_bmp, intro_bmp):
+            log("FATAL: Gameplay snapshot is identical to an earlier snapshot file.")
             sys.exit(1)
         log(f"Captured Gameplay Screen: {gameplay_bmp}")
 

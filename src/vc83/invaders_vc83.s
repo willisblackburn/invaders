@@ -64,6 +64,7 @@ start:
 .include "invaders_engine.s"
 .include "player.s"
 .include "missiles.s"
+.include "explosions.s"
 .include "shields.s"
 .include "collisions.s"
 .include "highscore.s"

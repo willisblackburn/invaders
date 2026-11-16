@@ -49,6 +49,10 @@ SPRITE_PLAYER_MISSILE = 8           ; Sprite 8 (8x8)
 SPRITE_INV_MISSILE0 = 9             ; Sprite 9 (8x8)
 SPRITE_INV_MISSILE1 = 10            ; Sprite 10 (8x8)
 SPRITE_INV_MISSILE2 = 11            ; Sprite 11 (8x8)
+SPRITE_EXP0_ROOT    = 12            ; Sprites 12..15 (Group 3, Melded 16x16)
+SPRITE_EXP1_ROOT    = 16            ; Sprites 16..19 (Group 4, Melded 16x16)
+SPRITE_EXP2_ROOT    = 20            ; Sprites 20..23 (Group 5, Melded 16x16)
+SPRITE_EXP3_ROOT    = 24            ; Sprites 24..27 (Group 6, Melded 16x16)
 
 VCGA_BASE           = $D000
 

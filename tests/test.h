@@ -22,8 +22,15 @@
 #define INVADERS_COLS           11
 #define INVADER_STEP_PX         3
 #define INVADER_DROP_PX         8
+#define INVADER_START_Y         36
 #define WAVE_DROP_PX            8
 #define MAX_WAVE_DROPS          5
+#define LEVEL_INTRO_FRAMES      90
+#define LEVEL_BANNER_ROW        12
+#define MAX_INV_MISSILES        3
+#define MAX_FIRE_RATE_TIERS     14
+#define FIRE_TIER_SHOT_STEP     8
+#define FIRE_TIER_RETRY_STEP    2
 
 #define SCORE_SQUID             30
 #define SCORE_CRAB              20
@@ -48,19 +55,25 @@
 #define BANK_KEYBOARD           0xE0
 
 /* --- Assertion Macros --- */
+void test_fail(const char *file, unsigned int line, const char *expr);
+void test_fail_op(const char *file, unsigned int line, const char *expr,
+                  long actual, long expected);
+void test_assert_mem_eq(const char *file, unsigned int line,
+                        const void *actual, const void *expected,
+                        unsigned int length);
+
 #define PRINT_TEST_NAME() fprintf(stderr, "%s:\n", __func__)
 
 #define TEST_ASSERT(expr) do { \
-    fprintf(stderr, "  %s:%u: assert %s: ", __FILE__, __LINE__, #expr); \
-    assert(expr); \
-    fputs("OK\n", stderr); \
+    if (!(expr)) { \
+        test_fail(__FILE__, __LINE__, #expr); \
+    } \
 } while (0)
 
 #define TEST_ASSERT_OP(a, b, op) do { \
-    fprintf(stderr, "  %s:%u: assert %s (%ld, $%lX) %s %s (%ld, $%lX): ", \
-            __FILE__, __LINE__, #a, (long)(a), (long)(a), #op, #b, (long)(b), (long)(b)); \
-    assert((a) op (b)); \
-    fputs("OK\n", stderr); \
+    if (!((a) op (b))) { \
+        test_fail_op(__FILE__, __LINE__, #a " " #op " " #b, (long)(a), (long)(b)); \
+    } \
 } while (0)
 
 #define TEST_ASSERT_EQ(a, b) TEST_ASSERT_OP(a, b, ==)
@@ -73,11 +86,8 @@
 #define TEST_ASSERT_TRUE(x)  TEST_ASSERT(x)
 #define TEST_ASSERT_FALSE(x) TEST_ASSERT(!(x))
 
-#define TEST_ASSERT_MEM_EQ(a, b, length) do { \
-    fprintf(stderr, "  %s:%u: assert %u byte(s) memory equals: ", __FILE__, __LINE__, (unsigned)(length)); \
-    assert(memcmp((a), (b), (length)) == 0); \
-    fputs("OK\n", stderr); \
-} while (0)
+#define TEST_ASSERT_MEM_EQ(a, b, length) \
+    test_assert_mem_eq(__FILE__, __LINE__, (const void *)(a), (const void *)(b), (unsigned int)(length))
 
 /* Aliases matching vc83basic conventions */
 #define ASSERT_EQ(a, b) TEST_ASSERT_EQ(a, b)
@@ -176,6 +186,10 @@ extern unsigned char ufo_score_timer;
 #pragma zpsym ("ufo_score_timer")
 extern unsigned char ufo_last_score;
 #pragma zpsym ("ufo_last_score")
+extern unsigned char ufo_score_idx;
+#pragma zpsym ("ufo_score_idx")
+extern unsigned char ufo_score_col;
+#pragma zpsym ("ufo_score_col")
 
 extern unsigned char sound_march_tempo;
 #pragma zpsym ("sound_march_tempo")
@@ -189,6 +203,8 @@ extern unsigned char sfx_explosion_timer;
 #pragma zpsym ("sfx_explosion_timer")
 extern unsigned char sfx_ufo_state;
 #pragma zpsym ("sfx_ufo_state")
+extern unsigned char sfx_ufo_timer;
+#pragma zpsym ("sfx_ufo_timer")
 
 extern unsigned int shield_px_x;
 #pragma zpsym ("shield_px_x")
@@ -211,6 +227,10 @@ extern unsigned char title_blink_timer;
 #pragma zpsym ("title_blink_timer")
 extern unsigned char key_debounce[2];
 #pragma zpsym ("key_debounce")
+extern unsigned int current_level;
+#pragma zpsym ("current_level")
+extern unsigned char level_intro_timer;
+#pragma zpsym ("level_intro_timer")
 
 /* --- BSS Buffers --- */
 extern char player_initials[4];
@@ -221,6 +241,16 @@ extern unsigned char invader_pos_x[55];
 extern unsigned char invader_pos_x_hi[55];
 extern unsigned char invader_pos_y[55];
 extern unsigned char crater_masks[32];
+extern unsigned char str_lives[];
+extern char str_ufo_popup[4];
+extern char str_level_banner[14];
+extern unsigned char exp_active;
+extern unsigned char exp_x_lo[4];
+extern signed char exp_x_hi[4];
+extern unsigned char exp_y_lo[4];
+extern signed char exp_y_hi[4];
+extern unsigned char exp_timer[4];
+extern unsigned char exp_frame[4];
 
 /* --- Prototypes for Assembly Functions via C Wrappers --- */
 
@@ -252,6 +282,8 @@ void highscore_save(void);
 signed char highscore_check(unsigned int score);
 void highscore_insert(unsigned char rank);
 void game_start_new(void);
+void game_start_playing(void);
+void game_step_playing(void);
 void game_next_wave(void);
 
 /* Subsystem 6: Sound */
@@ -261,6 +293,7 @@ void sfx_play_march(void);
 void sfx_play_laser(void);
 void sfx_start_ufo(void);
 void sfx_stop_ufo(void);
+void sfx_play_ufo_explosion(void);
 void sfx_play_invader_explosion(void);
 void sfx_play_tank_explosion(void);
 
@@ -270,6 +303,7 @@ void player_missile_fire(void);
 void missiles_update(void);
 void ufo_init(void);
 void ufo_update(void);
+void ufo_clear_popup(void);
 
 /* Player Tank */
 void player_init(void);
@@ -281,11 +315,18 @@ void player_kill(void);
 void update_player_sprite(void);
 void update_ufo_sprite(void);
 void update_missile_sprites(void);
+void update_explosion_sprites(void);
+void explosions_init(void);
+void explosions_spawn_ufo(void);
+void explosions_spawn_tank(void);
+void explosions_update(void);
 
 /* Title Screen & HUD */
 void title_screen_init(void);
 void title_screen_update(void);
 void hud_update_lives(void);
+void level_banner_show(void);
+void level_banner_clear(void);
 
 /* Test Harness & Mock Helpers */
 void install_os_stubs(void);

@@ -16,7 +16,7 @@ missiles_init:
         stz     im_active+1
         stz     im_active+2
         lda     #40
-        sta     im_reload_timer
+        jsr     set_shot_reload_timer
 
         jsr     update_missile_sprites
         rts
@@ -135,7 +135,7 @@ missiles_update:
 
 @next_im_move:
         inx
-        cpx     #3
+        cpx     #MAX_INV_MISSILES
         bne     @im_move_loop
 
         ; ----------------------------------------------------------------------
@@ -150,17 +150,17 @@ missiles_update:
         jmp     @update_sprites
 
 @try_spawn_bomb:
-        ; Find free slot in im_active (0..2)
+        ; Find free slot in im_active (0..MAX_INV_MISSILES-1)
         ldx     #0
 @find_slot:
         lda     im_active, x
         beq     @found_free_slot
         inx
-        cpx     #3
+        cpx     #MAX_INV_MISSILES
         bne     @find_slot
         ; No free missile slot
         lda     #30
-        sta     im_reload_timer
+        jsr     set_shot_reload_timer
         jmp     @update_sprites
 
 @found_free_slot:
@@ -213,13 +213,13 @@ missiles_update:
         sta     im_y, x
         stz     im_y+1, x
 
-        ; Reset reload timer based on alive count
+        ; Reset reload timer based on alive count and post-clamp firing tier
         lda     invaders_alive_cnt
         asl                             ; Scale tempo
         cmp     #30
         bcs     :+
         lda     #30
-:       sta     im_reload_timer
+:       jsr     set_shot_reload_timer
         jmp     @update_sprites
 
 @row_miss:
@@ -227,15 +227,60 @@ missiles_update:
         dey
         bpl     @row_scan
 
-        ; No alive invader in this column: retry soon
-        lda     #15
-        sta     im_reload_timer
+        ; No alive invader in this column: retry soon (scaled by firing tier)
+        jsr     set_retry_reload_timer
 
         ; ----------------------------------------------------------------------
         ; 4. Update Hardware Sprite Registers
         ; ----------------------------------------------------------------------
 @update_sprites:
         jsr     update_missile_sprites
+        rts
+
+; Compute post-clamp firing tier: clamp(current_wave - MAX_WAVE_DROPS, 0, MAX_FIRE_RATE_TIERS)
+calc_fire_tier:
+        lda     current_wave
+        sec
+        sbc     #MAX_WAVE_DROPS
+        bcs     @above_clamp
+        lda     #0
+        rts
+@above_clamp:
+        cmp     #MAX_FIRE_RATE_TIERS
+        bcc     @tier_ready
+        lda     #MAX_FIRE_RATE_TIERS
+@tier_ready:
+        rts
+
+; Subtract (fire_tier * 8) from base reload in A, saturating at 0, into im_reload_timer
+set_shot_reload_timer:
+        sta     scratch_byte
+        jsr     calc_fire_tier
+        asl
+        asl
+        asl                             ; fire_tier * FIRE_TIER_SHOT_STEP (0..112)
+        sta     tmp2
+        lda     scratch_byte
+        sec
+        sbc     tmp2
+        bcs     @store_shot_reload
+        lda     #0
+@store_shot_reload:
+        sta     im_reload_timer
+        rts
+
+; Subtract (fire_tier * 2) from empty-column retry (15), saturating at 0, into im_reload_timer
+set_retry_reload_timer:
+        jsr     calc_fire_tier
+        asl                             ; fire_tier * FIRE_TIER_RETRY_STEP (0..28)
+        sta     tmp2
+        lda     #15
+        sec
+        sbc     tmp2
+        bcs     @store_retry_reload
+        lda     #0
+@store_retry_reload:
+        sta     im_reload_timer
         rts
 
 player_missile_remove:

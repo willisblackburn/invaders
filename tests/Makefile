@@ -15,7 +15,7 @@ ASSETS_DIR = ../build/assets
 BUILD_TESTS_DIR = ../build/tests
 PYTHON = python3
 
-CFLAGS = --cpu $(CPU) -t $(TEST_TARGET) -C $(CFG_FILE) -I .
+CFLAGS = -O --cpu $(CPU) -t $(TEST_TARGET) -C $(CFG_FILE) -I .
 ASMFLAGS = --cpu $(CPU) -t $(TEST_TARGET) -C $(CFG_FILE) --asm-include-dir $(SRC_DIR) --asm-include-dir $(VC83_DIR) --asm-include-dir $(ASSETS_DIR) --asm-include-dir .
 
 TESTS = invaders_engine_test \
@@ -30,6 +30,7 @@ TESTS = invaders_engine_test \
         m7_challenger_2_test
 
 TEST_BINS = $(addprefix $(BUILD_TESTS_DIR)/, $(TESTS))
+TEST_OBJS = $(addprefix $(BUILD_TESTS_DIR)/, $(addsuffix .o, $(TESTS))) $(BUILD_TESTS_DIR)/test_support.o
 
 .DELETE_ON_ERROR:
 .PHONY: all test clean
@@ -43,11 +44,11 @@ run_%: $(BUILD_TESTS_DIR)/%
 	$(SIM65) --cpu $(CPU) $<
 	@echo "--- Test $< PASSED ---"
 
-$(BUILD_TESTS_DIR)/%: $(BUILD_TESTS_DIR)/%.o $(BUILD_TESTS_DIR)/invaders_tests.o
+$(BUILD_TESTS_DIR)/%: $(BUILD_TESTS_DIR)/%.o $(BUILD_TESTS_DIR)/test_support.o $(BUILD_TESTS_DIR)/invaders_tests.o $(CFG_FILE)
 	@mkdir -p $(@D)
-	$(CL65) --cpu $(CPU) -t $(TEST_TARGET) -C $(CFG_FILE) -o $@ $^
+	$(CL65) --cpu $(CPU) -t $(TEST_TARGET) -C $(CFG_FILE) -o $@ $(filter %.o,$^)
 
-$(BUILD_TESTS_DIR)/%.o: %.c test.h
+$(TEST_OBJS): $(BUILD_TESTS_DIR)/%.o: %.c test.h
 	@mkdir -p $(@D)
 	$(CL65) -c $(CFLAGS) -o $@ $<
 

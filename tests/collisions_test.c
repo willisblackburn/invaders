@@ -106,11 +106,16 @@ static void test_player_missile_vs_dead_invader(void) {
 }
 
 static void test_player_missile_vs_ufo(void) {
+    int step;
     PRINT_TEST_NAME();
 
     setup_test_scene();
+    sound_init();
+    explosions_init();
+    ufo_init();
 
-    /* UFO flying across top */
+    /* Force 300-point mystery table entry (game_frame_cnt & 3 == 3) */
+    game_frame_cnt = 3;
     ufo_active = 1;
     ufo_x = 120;
     ufo_y = UFO_LOGICAL_Y;
@@ -122,16 +127,117 @@ static void test_player_missile_vs_ufo(void) {
 
     collision_player_missile_vs_ufo();
 
-    /* UFO destroyed and missile deactivated */
+    /* UFO destroyed, missile deactivated, 300 points awarded without truncation */
     TEST_ASSERT_EQ(ufo_active, 0);
     TEST_ASSERT_EQ(p_missile_active, 0);
-    TEST_ASSERT_GT(player_score, 0);
+    TEST_ASSERT_EQ(player_score, 300);
+
+    /* Dedicated UFO explosion SFX & 4-sprite burst spawned */
+    TEST_ASSERT_EQ(sfx_ufo_state, 2);
+    TEST_ASSERT_EQ(sfx_explosion_timer, 45);
+    TEST_ASSERT_EQ(exp_active, 1);
+    for (step = 0; step < 4; ++step) {
+        TEST_ASSERT_GT(exp_timer[step], 0);
+        TEST_ASSERT_EQ(exp_frame[step], 0);
+    }
+    TEST_ASSERT_NE(((volatile unsigned char *)0xD100)[12 * 8 + 6] & 0x80, 0);
+    TEST_ASSERT_EQ(((volatile unsigned char *)0xD100)[12 * 8 + 4], 146);
+
+    /* Mystery popup rendered "300" at clamped column (120 >> 3 = 15) */
+    TEST_ASSERT_EQ(ufo_score_idx, 3);
+    TEST_ASSERT_EQ(ufo_score_col, 15);
+    TEST_ASSERT_EQ(ufo_score_timer, 60);
+    TEST_ASSERT_EQ(str_ufo_popup[0], '3');
+    TEST_ASSERT_EQ(str_ufo_popup[1], '0');
+    TEST_ASSERT_EQ(str_ufo_popup[2], '0');
+
+    /* Tick 60 UFO updates: popup erases back to spaces when timer expires */
+    for (step = 0; step < 60; ++step) {
+        ufo_update();
+    }
+    TEST_ASSERT_EQ(ufo_score_timer, 0);
+    TEST_ASSERT_EQ(str_ufo_popup[0], ' ');
+    TEST_ASSERT_EQ(str_ufo_popup[1], ' ');
+    TEST_ASSERT_EQ(str_ufo_popup[2], ' ');
+
+    /* Tick burst through completion: frames advance and exp_active clears */
+    for (step = 0; step < 50; ++step) {
+        explosions_update();
+    }
+    TEST_ASSERT_EQ(exp_active, 0);
+    TEST_ASSERT_EQ(((volatile unsigned char *)0xD100)[12 * 8 + 6] & 0x80, 0);
 }
 
-static void test_invader_missile_vs_player_tank(void) {
+static void test_ufo_explosion_edge_clipping(void) {
+    int step;
     PRINT_TEST_NAME();
 
     setup_test_scene();
+    explosions_init();
+    ufo_init();
+
+    /* UFO hit near left playfield edge (X = 2) */
+    game_frame_cnt = 0; /* 50 pts */
+    ufo_active = 1;
+    ufo_x = 2;
+    ufo_y = UFO_LOGICAL_Y;
+    p_missile_active = 1;
+    p_missile_x = 4;
+    p_missile_y = UFO_LOGICAL_Y + 2;
+
+    collision_player_missile_vs_ufo();
+    TEST_ASSERT_EQ(ufo_score_col, 1);
+    TEST_ASSERT_EQ(str_ufo_popup[0], ' ');
+    TEST_ASSERT_EQ(str_ufo_popup[1], '5');
+    TEST_ASSERT_EQ(str_ufo_popup[2], '0');
+
+    /* Within 4 updates, leftward particle 0 crosses X < 0 and terminates immediately */
+    for (step = 0; step < 4; ++step) {
+        explosions_update();
+    }
+    TEST_ASSERT_EQ(exp_timer[0], 0);
+    TEST_ASSERT_EQ(exp_frame[0], 0xFF);
+    /* Rightward particle 3 remains alive and moving in bounds */
+    TEST_ASSERT_GT(exp_timer[3], 0);
+    TEST_ASSERT_EQ(exp_x_hi[3], 0);
+
+    /* Wave reset clears active popup and burst immediately */
+    game_next_wave();
+    TEST_ASSERT_EQ(ufo_score_timer, 0);
+    TEST_ASSERT_EQ(str_ufo_popup[1], ' ');
+    TEST_ASSERT_EQ(exp_active, 0);
+}
+
+static void test_invader_missile_vs_player_tank(void) {
+    int step;
+    int slot;
+    unsigned char saved_cursor;
+    unsigned char saved_inv0_x;
+    unsigned int saved_ufo_timer;
+    unsigned char saw_upward_arc = 0;
+    PRINT_TEST_NAME();
+
+    setup_test_scene();
+    sound_init();
+    explosions_init();
+    ufo_init();
+    hud_update_lives();
+    TEST_ASSERT_EQ(str_lives[0], '3');
+
+    /* Active player laser, second invader missile, active UFO + popup before hit */
+    p_missile_active = 1;
+    p_missile_x = 150;
+    p_missile_y = 120;
+    im_active[1] = 1;
+    im_x[1] = 200;
+    im_y[1] = 100;
+    ufo_active = 1;
+    ufo_x = 80;
+    sfx_start_ufo();
+    ufo_score_timer = 45;
+    str_ufo_popup[0] = '1';
+    str_ufo_popup[1] = '0';
+    str_ufo_popup[2] = '0';
 
     /* Bomb 0 directly hits player tank at (100, TANK_LOGICAL_Y) */
     im_active[0] = 1;
@@ -140,10 +246,114 @@ static void test_invader_missile_vs_player_tank(void) {
 
     collision_invader_missiles_vs_player();
 
-    /* Player should be killed, lives decremented, bomb consumed */
-    TEST_ASSERT_EQ(im_active[0], 0);
+    /* Player killed, lives & HUD immediately updated, all projectiles + UFO + popup cleared */
     TEST_ASSERT_EQ(player_alive, 0);
     TEST_ASSERT_EQ(player_lives, INITIAL_LIVES - 1);
+    TEST_ASSERT_EQ(player_die_timer, 70);
+    TEST_ASSERT_EQ(str_lives[0], '2');
+    TEST_ASSERT_EQ(p_missile_active, 0);
+    TEST_ASSERT_EQ(im_active[0], 0);
+    TEST_ASSERT_EQ(im_active[1], 0);
+    TEST_ASSERT_EQ(im_active[2], 0);
+    TEST_ASSERT_EQ(ufo_active, 0);
+    TEST_ASSERT_EQ(sfx_ufo_state, 0);
+    TEST_ASSERT_EQ(ufo_score_timer, 0);
+    TEST_ASSERT_EQ(str_ufo_popup[0], ' ');
+
+    /* 4-sprite tank explosion burst spawned on Frame 0 */
+    TEST_ASSERT_EQ(exp_active, 2);
+    for (slot = 0; slot < 4; ++slot) {
+        TEST_ASSERT_GT(exp_timer[slot], 0);
+        TEST_ASSERT_EQ(exp_frame[slot], 0);
+    }
+    TEST_ASSERT_NE(((volatile unsigned char *)0xD100)[12 * 8 + 6] & 0x80, 0);
+    TEST_ASSERT_EQ(((volatile unsigned char *)0xD100)[12 * 8 + 4], 162);
+
+    /* Step 69 frozen gameplay frames: invaders & UFO timer stay frozen while tank burst arcs & clamps */
+    game_state = 1;
+    saved_cursor = invader_cursor;
+    saved_inv0_x = invader_pos_x[0];
+    saved_ufo_timer = ufo_timer;
+    for (step = 0; step < 69; ++step) {
+        game_step_playing();
+        TEST_ASSERT_EQ(player_alive, 0);
+        TEST_ASSERT_EQ(invader_cursor, saved_cursor);
+        TEST_ASSERT_EQ(invader_pos_x[0], saved_inv0_x);
+        TEST_ASSERT_EQ(ufo_timer, saved_ufo_timer);
+        if (exp_active == 2) {
+            for (slot = 0; slot < 4; ++slot) {
+                if (exp_timer[slot] > 0) {
+                    if (exp_y_lo[slot] < TANK_LOGICAL_Y - 6) {
+                        saw_upward_arc = 1;
+                    }
+                    TEST_ASSERT_LE(exp_y_lo[slot], TANK_LOGICAL_Y);
+                }
+            }
+        }
+    }
+    TEST_ASSERT_TRUE(saw_upward_arc);
+    TEST_ASSERT_EQ(exp_active, 0);
+    TEST_ASSERT_EQ(player_die_timer, 1);
+
+    /* 70th frame: player_die_timer reaches 0 and tank respawns */
+    game_step_playing();
+    TEST_ASSERT_EQ(player_die_timer, 0);
+    TEST_ASSERT_EQ(player_alive, 1);
+    TEST_ASSERT_EQ(game_state, 1);
+}
+
+static void test_final_life_and_infiltration_explosion_before_game_over(void) {
+    int step;
+    PRINT_TEST_NAME();
+
+    /* 1. Final life lost to invader missile: full 70-tick tank burst before Game Over */
+    game_start_new();
+    highscore_init();
+    game_state = 1;
+    player_lives = 1;
+    player_score = 0;
+    im_active[0] = 1;
+    im_x[0] = player_x + 4;
+    im_y[0] = TANK_LOGICAL_Y + 2;
+
+    game_step_playing();
+    TEST_ASSERT_EQ(player_alive, 0);
+    TEST_ASSERT_EQ(player_lives, 0);
+    TEST_ASSERT_EQ(str_lives[0], '0');
+    TEST_ASSERT_EQ(player_die_timer, 70);
+    TEST_ASSERT_EQ(exp_active, 2);
+    TEST_ASSERT_EQ(game_state, 1);
+
+    for (step = 0; step < 69; ++step) {
+        game_step_playing();
+        TEST_ASSERT_EQ(game_state, 1);
+    }
+    TEST_ASSERT_EQ(exp_active, 0);
+    game_step_playing();
+    TEST_ASSERT_NE(game_state, 1);
+
+    /* 2. Invader infiltration (Y >= 184): zeroes lives, explodes tank for 70 ticks before Game Over */
+    game_start_new();
+    highscore_init();
+    game_state = 1;
+    player_lives = 3;
+    player_score = 0;
+    invader_pos_y[54] = TANK_LOGICAL_Y;
+
+    game_step_playing();
+    TEST_ASSERT_EQ(player_alive, 0);
+    TEST_ASSERT_EQ(player_lives, 0);
+    TEST_ASSERT_EQ(str_lives[0], '0');
+    TEST_ASSERT_EQ(player_die_timer, 70);
+    TEST_ASSERT_EQ(exp_active, 2);
+    TEST_ASSERT_EQ(game_state, 1);
+
+    for (step = 0; step < 69; ++step) {
+        game_step_playing();
+        TEST_ASSERT_EQ(game_state, 1);
+    }
+    game_step_playing();
+    TEST_ASSERT_NE(game_state, 1);
 }
 
 static void test_missile_vs_missile_midair(void) {
@@ -395,7 +605,9 @@ int main(void) {
     test_player_missile_vs_invader_miss();
     test_player_missile_vs_dead_invader();
     test_player_missile_vs_ufo();
+    test_ufo_explosion_edge_clipping();
     test_invader_missile_vs_player_tank();
+    test_final_life_and_infiltration_explosion_before_game_over();
     test_missile_vs_missile_midair();
     test_player_missile_vs_shields_collision();
     test_2px_missile_invader_bounds();

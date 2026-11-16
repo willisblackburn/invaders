@@ -27,6 +27,8 @@ TILE_UFO_BR         = 135
 
 TILE_PLAYER_MISSILE   = 136
 TILE_INV_MISSILE_BASE = 137     ; 137..139: Rolling, 140..142: Plunger, 143..145: Squiggly
+TILE_EXP_UFO_BASE     = 146     ; 146..161: 4 x 16x16 UFO burst frames (4 tiles each)
+TILE_EXP_TANK_BASE    = 162     ; 162..177: 4 x 16x16 Tank burst frames (4 tiles each)
 
 ; --- Game Tuning & Rules ---
 INITIAL_LIVES       = 3         ; 3 starting tanks
@@ -36,8 +38,15 @@ INVADERS_ROWS       = 5
 INVADERS_COLS       = 11
 INVADER_STEP_PX     = 3         ; 3 logical pixels per step
 INVADER_DROP_PX     = 8         ; 8 logical pixels drop on edge bounce
+INVADER_START_Y     = 36        ; Level 1 top-row Y coordinate
 WAVE_DROP_PX        = 8         ; Each wave starts 8px lower
-MAX_WAVE_DROPS      = 5         ; Wraps after 5 waves
+MAX_WAVE_DROPS      = 5         ; Clamps at wave 5 (Level 6, origin_y = 76)
+LEVEL_INTRO_FRAMES  = 90        ; 1500 ms pre-level "LEVEL {n}" display at 60 Hz
+LEVEL_BANNER_ROW    = 12        ; Vertically centered text row (0..24)
+MAX_INV_MISSILES    = 3         ; Max concurrent invader missiles across VC83 & AC6502
+MAX_FIRE_RATE_TIERS = 14        ; Post-clamp fire-rate tiers (Levels 7..20)
+FIRE_TIER_SHOT_STEP = 8         ; Reload frames subtracted per tier after Level 6
+FIRE_TIER_RETRY_STEP = 2        ; Empty-column retry frames subtracted per tier
 
 ; --- Point Awards ---
 SCORE_SQUID         = 30        ; Top row (Row 0)

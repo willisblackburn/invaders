@@ -242,7 +242,7 @@ def analyze_frames(bmps):
         "zeros1": (104, 56, 32, 16),
         "zeros2": (328, 56, 32, 16),
         "bottom_lives": (48, 424, 48, 16),
-        "bottom_credit": (488, 424, 72, 16)
+        "bottom_credit_absent": (488, 424, 72, 16)
     }
     hud_results = {}
     hud_all_ok = True
@@ -255,7 +255,7 @@ def analyze_frames(bmps):
                 if c != (0, 0, 0):
                     count += 1
                     colors.add(c)
-        ok = count > 30
+        ok = (count < 30) if name == "bottom_credit_absent" else (count > 30)
         hud_results[name] = {"pixel_count": count, "colors": len(colors), "ok": ok}
         if not ok:
             hud_all_ok = False

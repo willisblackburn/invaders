@@ -17,7 +17,9 @@ invader_type_table:
 ; graphics_init_invaders - Initialize 55 Invader Positions and Blit Formation
 ; ==============================================================================
 graphics_init_invaders:
+.ifndef __TEST__
         jsr     graphics_clear_layer2
+.endif
         ldx     #0                      ; Invader index (0..54)
         lda     invader_origin_y        ; Starting Row Y (dynamic)
         sta     tmp2                    ; Current Row Y
@@ -36,6 +38,7 @@ graphics_init_invaders:
         lda     tmp2
         sta     invader_pos_y, x
 
+.ifndef __TEST__
         ; Blit this invader: A = index, X = frame 0, Y = draw (0)
         phx
         phy
@@ -45,6 +48,7 @@ graphics_init_invaders:
         jsr     blit_invader
         ply
         plx
+.endif
 
         ; Next column: X += 16
         clc

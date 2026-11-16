@@ -159,7 +159,6 @@ collision_player_missile_vs_ufo:
         ; --- UFO Hit Confirmed ---
         stz     p_missile_active
         stz     ufo_active
-        jsr     sfx_stop_ufo
 
         ; Reset UFO spawn timer to avoid 16-bit underflow (15 seconds / 900 frames)
         lda     #<900
@@ -167,9 +166,13 @@ collision_player_missile_vs_ufo:
         lda     #>900
         sta     ufo_timer+1
 
+        ; Spawn 4-sprite UFO particle burst at impact site
+        jsr     explosions_spawn_ufo
+
         ; Mystery points lookup: 50, 100, 150, or 300
         lda     game_frame_cnt
         and     #$03
+        pha                             ; Save score index (0..3)
         asl                             ; Word index
         tax
         lda     ufo_score_lut, x
@@ -185,14 +188,12 @@ collision_player_missile_vs_ufo:
         adc     tmp1+1
         sta     player_score+1
 
-        lda     tmp1
-        sta     ufo_last_score
-        lda     #60
-        sta     ufo_score_timer
+        pla                             ; Restore score index (0..3)
+        jsr     ufo_show_popup
 
         jsr     check_bonus_life
         jsr     hud_update_score
-        jsr     sfx_play_invader_explosion
+        jsr     sfx_play_ufo_explosion
         jsr     update_ufo_sprite
 
 @no_hit:
@@ -337,15 +338,7 @@ collision_invader_missiles_vs_player:
 
         ; --- Direct Hit on Player Tank ---
         stz     im_active, x
-        stz     player_alive
-        lda     player_lives
-        beq     :+
-        dec     player_lives
-:
-        lda     #70
-        sta     player_die_timer
-        jsr     sfx_play_tank_explosion
-        jsr     update_player_sprite
+        jsr     player_kill
         rts
 
 @next_bomb_tank:

@@ -364,33 +364,45 @@ static void test_wave_and_replay_lifecycle(void) {
 
     /* 1. Start brand new game session */
     game_start_new();
+    TEST_ASSERT_EQ(current_level, 1);
     TEST_ASSERT_EQ(current_wave, 0);
     TEST_ASSERT_EQ(invader_origin_y, 36);
     TEST_ASSERT_EQ(player_lives, 3);
     TEST_ASSERT_EQ(player_score, 0);
     TEST_ASSERT_EQ(invaders_alive_cnt, 55);
 
-    /* 2. Advance 5 waves */
+    /* 2. Advance through Levels 2..6 (descending to 76) and Level 7 (clamped at 76) */
     game_next_wave();
+    TEST_ASSERT_EQ(current_level, 2);
     TEST_ASSERT_EQ(current_wave, 1);
     TEST_ASSERT_EQ(invader_origin_y, 44);
 
     game_next_wave();
+    TEST_ASSERT_EQ(current_level, 3);
     TEST_ASSERT_EQ(current_wave, 2);
     TEST_ASSERT_EQ(invader_origin_y, 52);
 
     game_next_wave();
+    TEST_ASSERT_EQ(current_level, 4);
     TEST_ASSERT_EQ(current_wave, 3);
     TEST_ASSERT_EQ(invader_origin_y, 60);
 
     game_next_wave();
+    TEST_ASSERT_EQ(current_level, 5);
     TEST_ASSERT_EQ(current_wave, 4);
     TEST_ASSERT_EQ(invader_origin_y, 68);
 
-    /* Wave 5 wraps back to wave 0 */
+    /* Level 6 reaches lowest starting altitude above shields (76) */
     game_next_wave();
-    TEST_ASSERT_EQ(current_wave, 0);
-    TEST_ASSERT_EQ(invader_origin_y, 36);
+    TEST_ASSERT_EQ(current_level, 6);
+    TEST_ASSERT_EQ(current_wave, 5);
+    TEST_ASSERT_EQ(invader_origin_y, 76);
+
+    /* Level 7 stays clamped at 76 rather than wrapping back to 36 */
+    game_next_wave();
+    TEST_ASSERT_EQ(current_level, 7);
+    TEST_ASSERT_EQ(current_wave, 6);
+    TEST_ASSERT_EQ(invader_origin_y, 76);
 
     /* 3. Simulate damaged state: dead invaders, score 2400, 0 lives, wave 3 */
     current_wave = 3;
@@ -401,6 +413,7 @@ static void test_wave_and_replay_lifecycle(void) {
 
     /* Replay reset */
     game_start_new();
+    TEST_ASSERT_EQ(current_level, 1);
     TEST_ASSERT_EQ(current_wave, 0);
     TEST_ASSERT_EQ(invader_origin_y, 36);
     TEST_ASSERT_EQ(player_lives, 3);

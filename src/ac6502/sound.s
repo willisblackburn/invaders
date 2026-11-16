@@ -11,7 +11,7 @@
 
 .export sound_init, sound_tick
 .export sfx_play_march, sfx_play_laser
-.export sfx_start_ufo, sfx_stop_ufo
+.export sfx_start_ufo, sfx_stop_ufo, sfx_play_ufo_explosion
 .export sfx_play_invader_explosion, sfx_play_tank_explosion
 .export sfx_play_ufo_start, sfx_play_ufo_stop
 .export sfx_play_invader_hit, sfx_play_player_hit
@@ -42,6 +42,7 @@ sound_init:
         stz     sfx_laser_timer
         stz     sfx_explosion_timer
         stz     sfx_ufo_state
+        stz     sfx_ufo_timer
         stz     music_seq_timer
         stz     music_tempo_cnt
 
@@ -75,11 +76,16 @@ sound_tick:
         lda     sfx_ufo_state
         beq     @check_laser
 
-        ; UFO warble active on Voice 2: modulate frequency using game_frame_cnt
+        ; Decrement laser timer in background if active
         lda     sfx_laser_timer
         beq     :+
         dec     sfx_laser_timer
 :
+        lda     sfx_ufo_state
+        cmp     #2
+        beq     @ufo_spiral_tick
+
+        ; Continuous UFO warble active on Voice 2
         lda     HW_PRESENT
         and     #HW_SID
         beq     @check_explosion
@@ -89,6 +95,32 @@ sound_tick:
         and     #$07
         tax
         lda     sid_ufo_hi, x
+        sta     SID_V2_FREQ_HI
+        stz     SID_V2_FREQ_LO
+        bra     @check_explosion
+
+@ufo_spiral_tick:
+        dec     sfx_ufo_timer
+        bne     @ufo_spiral_sweep
+        jsr     sfx_stop_ufo
+        bra     @check_explosion
+
+@ufo_spiral_sweep:
+        lda     HW_PRESENT
+        and     #HW_SID
+        beq     @check_explosion
+
+        ; Descending warble: (sfx_ufo_timer >> 1) + 4 + ((game_frame_cnt & 2) * 2)
+        lda     game_frame_cnt
+        and     #$02
+        asl                             ; 0 or 4
+        clc
+        adc     #$04                    ; 4 or 8
+        sta     scratch_byte
+        lda     sfx_ufo_timer
+        lsr                             ; 22..0
+        clc
+        adc     scratch_byte
         sta     SID_V2_FREQ_HI
         stz     SID_V2_FREQ_LO
         bra     @check_explosion
@@ -136,6 +168,10 @@ sound_tick:
         ; 3. Dynamic Invader March Tempo Countdown (Active Gameplay only)
         lda     game_state
         cmp     #1
+        bne     @done
+        lda     level_intro_timer
+        bne     @done
+        lda     player_die_timer
         bne     @done
         lda     invaders_alive_cnt
         beq     @done
@@ -250,6 +286,7 @@ sfx_start_ufo:
 
 sfx_stop_ufo:
         stz     sfx_ufo_state
+        stz     sfx_ufo_timer
 
         lda     HW_PRESENT
         and     #HW_SID
@@ -257,6 +294,58 @@ sfx_stop_ufo:
 
         lda     #SID_CTRL_TRIANGLE
         sta     SID_V2_CTRL
+@done:
+        rts
+
+; ==============================================================================
+; sfx_play_ufo_explosion - Descending warble spiral (V2) + sustained blast (V3)
+; ==============================================================================
+sfx_play_ufo_explosion:
+        lda     #2
+        sta     sfx_ufo_state
+        lda     #45
+        sta     sfx_ufo_timer
+
+        ; Start Voice 2 spiral if SID is present
+        lda     HW_PRESENT
+        and     #HW_SID
+        beq     @check_blast_timer
+
+        stz     SID_V2_CTRL
+        stz     SID_V2_FREQ_LO
+        lda     #$20
+        sta     SID_V2_FREQ_HI
+        lda     #$0B                    ; Attack=0, Decay=11
+        sta     SID_V2_AD
+        lda     #$65                    ; Sustain=6, Release=5
+        sta     SID_V2_SR
+        lda     #(SID_CTRL_TRIANGLE | SID_CTRL_GATE)
+        sta     SID_V2_CTRL
+
+@check_blast_timer:
+        ; Trigger sustained Voice 3 blast unless tank explosion is already active
+        lda     sfx_explosion_timer
+        cmp     #46
+        bcs     @done
+        lda     #45
+        sta     sfx_explosion_timer
+
+        lda     HW_PRESENT
+        and     #HW_SID
+        beq     @done
+
+        stz     SID_V3_CTRL
+        stz     SID_V3_AD
+        stz     SID_V3_SR
+        stz     SID_V3_FREQ_LO
+        lda     #$07
+        sta     SID_V3_FREQ_HI
+        lda     #$0A                    ; Attack=0, Decay=10
+        sta     SID_V3_AD
+        lda     #$59                    ; Sustain=5, Release=9
+        sta     SID_V3_SR
+        lda     #(SID_CTRL_NOISE | SID_CTRL_GATE)
+        sta     SID_V3_CTRL
 @done:
         rts
 

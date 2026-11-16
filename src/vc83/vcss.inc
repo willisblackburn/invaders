@@ -6,8 +6,8 @@
 VCSS_BASE           = $C000
 
 ; --- Global Registers ($C000-$C00D) ---
-VCSS_MASTER_LEFT    = VCSS_BASE + $00   ; Master left volume (128 = unity)
-VCSS_MASTER_RIGHT   = VCSS_BASE + $01   ; Master right volume (128 = unity)
+VCSS_MASTER_LEFT    = VCSS_BASE + $00   ; Master left volume (0-71 DUF4.3+8 (+1), 63 = unity)
+VCSS_MASTER_RIGHT   = VCSS_BASE + $01   ; Master right volume (0-71 DUF4.3+8 (+1), 63 = unity)
 VCSS_INT_ENABLE     = VCSS_BASE + $02   ; Oscillator phase interrupt enable
 VCSS_INT_STATUS     = VCSS_BASE + $03   ; Interrupt status flags
 VCSS_MOD_CTRL1      = VCSS_BASE + $04   ; Software CV 1 (Mod source 10)
@@ -29,8 +29,8 @@ V_PITCH_LO          = 0         ; Phase increment low byte (little-endian)
 V_PITCH_HI          = 1         ; Phase increment high byte
 V_STYLE             = 2         ; Bits 1:0 = Timbre, Bits 7:2 = Portamento
 V_VELOCITY          = 3         ; Bit 7 = Legato, Bits 6:0 = Velocity (TRIGGER)
-V_LEFT_LVL          = 4         ; Left channel mix level (0-255, 128 = unity)
-V_RIGHT_LVL         = 5         ; Right channel mix level (0-255, 128 = unity)
+V_LEFT_LVL          = 4         ; Left channel mix level (0-71 DUF4.3+8 (+1), 63 = unity)
+V_RIGHT_LVL         = 5         ; Right channel mix level (0-71 DUF4.3+8 (+1), 63 = unity)
 V_LEFT_LEVEL        = V_LEFT_LVL
 V_RIGHT_LEVEL       = V_RIGHT_LVL
 
@@ -39,28 +39,28 @@ VCSS_TIMBRE_BASE    = VCSS_BASE + $80
 TIMBRE_STRIDE       = 32
 
 T_OSC1_CTRL         = 0         ; Bits 7:4 = Wave, Bits 3:0 = Shape
-T_OSC1_ATTACK       = 1         ; EG1 Attack rate
-T_OSC1_DECAY        = 2         ; EG1 Decay rate
-T_OSC1_SUSTAIN      = 3         ; Bit 7 = Auto-Release, Bits 6:0 = Sustain level
-T_OSC1_RELEASE      = 4         ; EG1 Release rate
-T_OSC1_LEVEL        = 5         ; Osc 1 volume (0-127)
+T_OSC1_ATTACK       = 1         ; EG1 Attack rate (0-63 UF4.2)
+T_OSC1_DECAY        = 2         ; EG1 Decay rate (0-63 UF4.2)
+T_OSC1_SUSTAIN      = 3         ; Bit 7 = Auto-Release, Bits 5:0 = Sustain level (0-63, 63 = unity)
+T_OSC1_RELEASE      = 4         ; EG1 Release rate (0-63 UF4.2)
+T_OSC1_LEVEL        = 5         ; Bit 7 = One-Shot, Bits 5:0 = Osc 1 volume (0-63, 63 = unity)
 T_OSC2_DETUNE_LO    = 6         ; Osc 2 signed detune low byte (Q1.15)
 T_OSC2_DETUNE_HI    = 7         ; Osc 2 signed detune high byte
 T_OSC2_CTRL         = 8         ; Osc 2 Wave and Shape
-T_OSC2_ATTACK       = 9         ; Osc 2 EG Attack
-T_OSC2_DECAY        = 10        ; Osc 2 EG Decay
-T_OSC2_SUSTAIN      = 11        ; Osc 2 EG Sustain
-T_OSC2_RELEASE      = 12        ; Osc 2 EG Release
-T_OSC2_LEVEL        = 13        ; Osc 2 volume (0-127)
-T_FM_DEPTH          = 14        ; FM depth (64 = 1.0 cycle)
-T_FEEDBACK_DEPTH    = 15        ; Osc 2 self feedback depth
-T_NOISE_LEVEL       = 16        ; 17-bit LFSR noise volume (0-127)
-T_RING_LEVEL        = 17        ; Ring modulator volume (0-127)
+T_OSC2_ATTACK       = 9         ; Osc 2 EG Attack (0-63 UF4.2)
+T_OSC2_DECAY        = 10        ; Osc 2 EG Decay (0-63 UF4.2)
+T_OSC2_SUSTAIN      = 11        ; Bit 7 = Auto-Release, Bits 5:0 = Osc 2 EG Sustain (0-63, 63 = unity)
+T_OSC2_RELEASE      = 12        ; Osc 2 EG Release (0-63 UF4.2)
+T_OSC2_LEVEL        = 13        ; Bit 7 = One-Shot, Bits 5:0 = Osc 2 volume (0-63, 63 = unity)
+T_FM_DEPTH          = 14        ; FM depth (0-255 DUF4.5+6)
+T_FEEDBACK_DEPTH    = 15        ; Osc 2 self feedback depth (0-255 DUF4.5+7)
+T_NOISE_LEVEL       = 16        ; 17-bit LFSR noise volume (0-63 DUF4.3+8 (+1), 63 = unity)
+T_RING_LEVEL        = 17        ; Ring modulator volume (0-63 DUF4.3+8 (+1), 63 = unity)
 T_OPTIONS           = 18        ; Bit 0: Sync, Bit 1: EG2 Cyc, Bit 2: Noise<-Osc2, Bit 3: Ring<-Noise, Bits 7:4: Octave
 T_FILTER_MODE       = 19        ; Bit 7: En, Bit 6: Stage 2, Bits 2:0: Type (0=LPF)
 T_FILTER_CUTOFF     = 20        ; Chamberlin cutoff frequency (0-237)
 T_FILTER_RES        = 21        ; Filter resonance damping (0-255)
-T_FILTER_DRIVE      = 22        ; Gain & wavefolder drive (64 = unity)
+T_FILTER_DRIVE      = 22        ; Gain & wavefolder drive (0-95 DUF4.3+8 (+1), 63 = unity, 95 = 16.0X)
 T_EG2_DEST_MASK     = 23        ; Dedicated direct EG2 routing mask
 T_MOD_ROUTE1        = 24        ; Matrix Slot 1: Bits 7:4 Dest, Bits 3:0 Src
 T_MOD_DEPTH1        = 25        ; Matrix Slot 1 signed depth (-128..+127)
@@ -70,6 +70,15 @@ T_MOD_ROUTE3        = 28
 T_MOD_DEPTH3        = 29
 T_MOD_ROUTE4        = 30
 T_MOD_DEPTH4        = 31
+
+; --- Logarithmic Gain (DUF4.3+8 (+1)) & Timbre Flag Constants ---
+VCSS_LEVEL_UNITY    = 63        ; 1.0X unity across timbre, mixer, and filter drive
+VCSS_MIXER_MAX      = 71        ; 2.0X (+6 dB) ceiling on master and voice mixer registers
+VCSS_DRIVE_MAX      = 95        ; 16.0X (+24 dB) ceiling on filter drive
+
+T_SUSTAIN_AUTO_REL  = $80       ; Auto-release on T_OSC1_SUSTAIN / T_OSC2_SUSTAIN
+T_LEVEL_ONE_SHOT    = $80       ; One-shot mode on T_OSC1_LEVEL / T_OSC2_LEVEL
+EG2_DST_NOISE       = $10       ; Direct EG2 -> Noise Level modulation bit in T_EG2_DEST_MASK
 
 ; --- Waveform & Filter Constants ---
 WAVE_SINE           = 0

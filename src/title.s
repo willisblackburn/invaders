@@ -6,7 +6,8 @@
 .export initials_screen_init, initials_screen_update
 .export game_over_init, game_over_update
 .export hud_redraw_gameplay, hud_update_lives, hud_update_score
-.export str_score1, str_hiscore, str_score2, str_zeros, str_credit
+.export level_banner_show, level_banner_clear
+.export str_score1, str_hiscore, str_score2, str_zeros
 
 .segment "RODATA"
 
@@ -14,7 +15,7 @@ str_score1:             .asciiz "SCORE<1>"
 str_hiscore:            .asciiz "HI-SCORE"
 str_score2:             .asciiz "SCORE<2>"
 str_zeros:              .asciiz "0000"
-str_credit:             .asciiz "CREDIT 00"
+str_level_prefix:       .byte   "LEVEL "
 
 .ifdef __AC6502__
 str_title_header:
@@ -76,6 +77,8 @@ title_screen_init:
         stz     key_debounce+1
 
         stz     title_blink_timer
+        stz     level_intro_timer
+        stz     str_level_banner
 
         jsr     sfx_stop_ufo
         stz     ufo_active
@@ -348,15 +351,6 @@ title_screen_init:
         lda     #10
         ldx     #21
         jsr     draw_string_l0
-
-        ; Row 24: "CREDIT 00"
-        lda     #<str_credit
-        sta     ptr1
-        lda     #>str_credit
-        sta     ptr1+1
-        lda     #28
-        ldx     #24
-        jsr     draw_string_l0
 .endif
         rts
 
@@ -434,6 +428,8 @@ initials_screen_init:
         sta     player_initials+2
         stz     player_initials+3
         stz     title_blink_timer
+        stz     level_intro_timer
+        stz     str_level_banner
         lda     #20
         sta     key_debounce
         stz     key_debounce+1
@@ -858,14 +854,6 @@ hud_redraw_gameplay:
         jsr     draw_string_l0
 
         jsr     hud_update_lives
-
-        lda     #<str_credit
-        sta     ptr1
-        lda     #>str_credit
-        sta     ptr1+1
-        lda     #28
-        ldx     #24
-        jsr     draw_string_l0
         rts
 
 ; ==============================================================================
@@ -966,5 +954,81 @@ hud_update_lives:
         lda     #1
         ldx     #24
         jsr     draw_string_l0
+.endif
+        rts
+
+; ==============================================================================
+; level_banner_show
+; Formats "LEVEL {n}" from 16-bit current_level into str_level_banner and
+; draws it horizontally centered on Row 12 in front of playfield sprites.
+; ==============================================================================
+level_banner_show:
+        ldx     #0
+@prefix_loop:
+        lda     str_level_prefix, x
+        sta     str_level_banner, x
+        inx
+        cpx     #6
+        bne     @prefix_loop
+
+        lda     current_level
+        sta     tmp1
+        lda     current_level+1
+        sta     tmp1+1
+        jsr     bin_to_dec_5
+
+        ; Skip up to 4 leading '0' digits in dec_buffer
+        ldx     #0
+@skip_zeros:
+        cpx     #4
+        beq     @copy_digits
+        lda     dec_buffer, x
+        cmp     #'0'
+        bne     @copy_digits
+        inx
+        bra     @skip_zeros
+
+@copy_digits:
+        ldy     #6
+@digit_copy:
+        lda     dec_buffer, x
+        sta     str_level_banner, y
+        iny
+        inx
+        cpx     #5
+        bne     @digit_copy
+        lda     #0
+        sta     str_level_banner, y     ; Null-terminate; Y = string length (7..11)
+
+.ifndef __TEST__
+        phy                             ; Save string length across clear_l0_rows
+        lda     #LEVEL_BANNER_ROW
+        ldx     #LEVEL_BANNER_ROW
+        jsr     clear_l0_rows
+        pla
+        sta     scratch_byte
+        lda     #<str_level_banner
+        sta     ptr1
+        lda     #>str_level_banner
+        sta     ptr1+1
+        sec
+        lda     #40
+        sbc     scratch_byte
+        lsr     A                       ; Centered column = (40 - length) / 2
+        ldx     #LEVEL_BANNER_ROW
+        jsr     draw_string_l0_fg
+.endif
+        rts
+
+; ==============================================================================
+; level_banner_clear
+; Clears the pre-level banner buffer and erases Row 12 tiles & attributes.
+; ==============================================================================
+level_banner_clear:
+        stz     str_level_banner
+.ifndef __TEST__
+        lda     #LEVEL_BANNER_ROW
+        ldx     #LEVEL_BANNER_ROW
+        jsr     clear_l0_rows
 .endif
         rts

@@ -304,30 +304,48 @@ static void test_midair_missile_collision_tolerances(void) {
  * 3. Sound Subsystem Adversarial Stress Tests
  * ============================================================================== */
 
-/* Test 3.1: VCSS Hardware Voice Register Bounds */
+/* Helper: assert 6-bit UF4.2 rates, 6-bit DUF4.3+8 (+1) levels/sustains, and 7-bit drive */
+static void assert_timbre_bitfield_bounds(volatile unsigned char *t) {
+    TEST_ASSERT((t[1] | t[2] | t[4] | t[9] | t[10] | t[12]) <= 63);
+    TEST_ASSERT(((t[3] | t[5] | t[11] | t[13]) & 0x40) == 0);
+    TEST_ASSERT((t[16] | t[17]) <= 63);
+    TEST_ASSERT(t[20] <= 237 && t[22] <= 95);
+}
+
+/* Test 3.1: VCSS Hardware Voice & Timbre Register Bounds */
 static void test_vcss_register_bounds(void) {
     int v;
+    int t;
     PRINT_TEST_NAME();
     reset_mock_environment();
     sound_init();
 
-    /* Master volume check */
-    TEST_ASSERT_EQ(VCSS_REG[0x00], 128); /* Left */
-    TEST_ASSERT_EQ(VCSS_REG[0x01], 128); /* Right */
+    /* Master volume check: 63 = 1.0X unity in DUF4.3+8 (+1) (<= 71 mixer ceiling) */
+    TEST_ASSERT_EQ(VCSS_REG[0x00], 63); /* Left */
+    TEST_ASSERT_EQ(VCSS_REG[0x01], 63); /* Right */
 
-    /* Check all 8 voices are configured with valid volumes and styles */
+    /* Check all 8 voices are configured within 0..71 mixer bounds and foreground > background */
     for (v = 0; v < 8; ++v) {
         int base = 0x40 + v * 8;
         unsigned char style = VCSS_REG[base + 2];
         unsigned char left_lvl = VCSS_REG[base + 4];
         unsigned char right_lvl = VCSS_REG[base + 5];
 
-        /* Timbre index in style bits 1:0 must be in 0..3 */
         TEST_ASSERT_LE(style & 0x03, 3);
-        /* Pan levels must be within 0..127 */
-        TEST_ASSERT_LE(left_lvl, 127);
-        TEST_ASSERT_LE(right_lvl, 127);
+        TEST_ASSERT(v < 4 ? (left_lvl <= 51 && right_lvl <= 51)
+                          : (left_lvl >= 53 && left_lvl <= 71 && right_lvl >= 53 && right_lvl <= 71));
     }
+
+    /* Check all 4 resident timbres ($C080..$C0FF) */
+    for (t = 0; t < 4; ++t) {
+        assert_timbre_bitfield_bounds(VCSS_REG + 0x80 + (t * 32));
+    }
+
+    /* Swap in UFO warble timbre on Timbre 1 ($C0A0), verify bounds, and restore march */
+    sfx_start_ufo();
+    assert_timbre_bitfield_bounds(VCSS_REG + 0x80 + (1 * 32));
+    sfx_stop_ufo();
+    assert_timbre_bitfield_bounds(VCSS_REG + 0x80 + (1 * 32));
 }
 
 /* Test 3.2: Tempo Protection Under Extreme Alive Counts (55, 1, 0, Overflows) */
@@ -411,63 +429,65 @@ static void test_sfx_priority_and_channel_safety(void) {
  * 4. Game Loop & Wave Wrap Progression Adversarial Tests
  * ============================================================================== */
 
-/* Test 4.1: 10-Wave Consecutive Progression Cycle */
+/* Test 4.1: 10-Wave Consecutive Progression & Shield-Top Clamping */
 static void test_wave_wrap_progression_cycles(void) {
     int w;
     PRINT_TEST_NAME();
     reset_mock_environment();
     game_start_new();
 
+    TEST_ASSERT_EQ(current_level, 1);
     TEST_ASSERT_EQ(current_wave, 0);
     TEST_ASSERT_EQ(invader_origin_y, 36);
+    TEST_ASSERT_EQ(invaders_check_low(), 0);
 
-    /* Cycle 1: Waves 0 -> 1 -> 2 -> 3 -> 4 -> 0 */
-    game_next_wave();
-    TEST_ASSERT_EQ(current_wave, 1);
-    TEST_ASSERT_EQ(invader_origin_y, 44);
-
-    game_next_wave();
-    TEST_ASSERT_EQ(current_wave, 2);
-    TEST_ASSERT_EQ(invader_origin_y, 52);
-
-    game_next_wave();
-    TEST_ASSERT_EQ(current_wave, 3);
-    TEST_ASSERT_EQ(invader_origin_y, 60);
-
-    game_next_wave();
-    TEST_ASSERT_EQ(current_wave, 4);
-    TEST_ASSERT_EQ(invader_origin_y, 68);
-
-    /* 5th wave cleared -> Wrap back to wave 0 */
-    game_next_wave();
-    TEST_ASSERT_EQ(current_wave, 0);
-    TEST_ASSERT_EQ(invader_origin_y, 36);
-
-    /* Cycle 2: Repeat progression through waves 1..4 and wrap again */
-    for (w = 1; w <= 4; ++w) {
+    /* Waves 1..5 (Levels 2..6): descend by 8px down to Y = 76 */
+    for (w = 1; w <= 5; ++w) {
         game_next_wave();
-        TEST_ASSERT_EQ(current_wave, w);
-        TEST_ASSERT_EQ(invader_origin_y, 36 + w * 8);
+        TEST_ASSERT_EQ(current_level, (unsigned int)(w + 1));
+        TEST_ASSERT_EQ(current_wave, (unsigned char)w);
+        TEST_ASSERT_EQ(invader_origin_y, (unsigned int)(36 + w * 8));
+        TEST_ASSERT_EQ(invader_pos_y[54], (unsigned char)(invader_origin_y + 64));
+        TEST_ASSERT_EQ(invaders_check_low(), 0);
     }
-    game_next_wave();
-    TEST_ASSERT_EQ(current_wave, 0);
-    TEST_ASSERT_EQ(invader_origin_y, 36);
+    TEST_ASSERT_EQ(invader_origin_y, 76);
+
+    /* Waves 6..10 (Levels 7..11): remain clamped at Y = 76 without wrapping */
+    for (w = 6; w <= 10; ++w) {
+        game_next_wave();
+        TEST_ASSERT_EQ(current_level, (unsigned int)(w + 1));
+        TEST_ASSERT_EQ(current_wave, (unsigned char)w);
+        TEST_ASSERT_EQ(invader_origin_y, 76);
+        TEST_ASSERT_EQ(invader_pos_y[54], 140);
+        TEST_ASSERT_EQ(invaders_check_low(), 0);
+    }
 }
 
-/* Test 4.2: Wave Corruption Self-Healing */
+/* Test 4.2: High Wave & Saturation Clamping */
 static void test_wave_corruption_recovery(void) {
     PRINT_TEST_NAME();
     reset_mock_environment();
     game_start_new();
 
-    /* Force corrupted wave counter */
+    /* Force high wave counter: must clamp altitude at 76 without overflowing */
     current_wave = 99;
+    current_level = 100;
     game_next_wave();
 
-    /* Must self-heal to 0 with origin_y = 36 */
-    TEST_ASSERT_EQ(current_wave, 0);
-    TEST_ASSERT_EQ(invader_origin_y, 36);
+    TEST_ASSERT_EQ(current_level, 101);
+    TEST_ASSERT_EQ(current_wave, 100);
+    TEST_ASSERT_EQ(invader_origin_y, 76);
+    TEST_ASSERT_EQ(invader_pos_y[54], 140);
+    TEST_ASSERT_EQ(invaders_check_low(), 0);
     TEST_ASSERT_EQ(invaders_alive_cnt, 55);
+
+    /* Verify 8-bit wave and 16-bit level saturate instead of wrapping to 0 */
+    current_wave = 255;
+    current_level = 65535U;
+    game_next_wave();
+    TEST_ASSERT_EQ(current_level, 65535U);
+    TEST_ASSERT_EQ(current_wave, 255);
+    TEST_ASSERT_EQ(invader_origin_y, 76);
 }
 
 /* ==============================================================================

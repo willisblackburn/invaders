@@ -47,7 +47,9 @@ KEY_CODE_LEFT           = $88
 ;   update_player_sprite    - Sync player tank hardware sprite from player_alive/x/y
 ;   update_ufo_sprite       - Sync mystery UFO hardware sprite from ufo_active/x/y
 ;   update_missile_sprites  - Sync player missile & 3 alien missile hardware sprites
+;   update_explosion_sprites - Sync 4-sprite 16x16 explosion burst hardware sprites
 ;   draw_string_l0          - Draw NUL-terminated string at (ptr1) to col A (0..39), row X (0..24)
+;   draw_string_l0_fg       - Draw NUL-terminated string at (ptr1) to col A, row X in front of sprites
 ;   draw_char_l0            - Draw glyph A to col X (0..39), row Y (0..24)
 ;   clear_l0_rows           - Fill text rows A..X (inclusive, 0..24) with TILE_SPACE
 ;
@@ -63,6 +65,7 @@ KEY_CODE_LEFT           = $88
 ;   sfx_play_laser          - Trigger player laser launch SFX
 ;   sfx_start_ufo           - Start continuous UFO warble SFX
 ;   sfx_stop_ufo            - Stop continuous UFO warble SFX
+;   sfx_play_ufo_explosion  - Trigger UFO crash warble spiral + explosion blast SFX
 ;   sfx_play_invader_explosion - Trigger invader hit explosion SFX
 ;   sfx_play_tank_explosion - Trigger player tank destruction explosion SFX
 ;

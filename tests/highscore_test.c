@@ -233,42 +233,11 @@ static void test_highscore_ties_and_bounds_stress(void) {
         rank_scores[r] = get_score_at_rank((unsigned char)r);
     }
 
-    /* Test exact tie against each rank */
-    /* Tie with rank 0 (10,000) beats rank 1 (9,000) -> qualifies at rank 1 */
-    rank = highscore_check(rank_scores[0]);
-    TEST_ASSERT_EQ(rank, 1);
-
-    /* Tie with rank 1 (9,000) beats rank 2 (8,000) -> qualifies at rank 2 */
-    rank = highscore_check(rank_scores[1]);
-    TEST_ASSERT_EQ(rank, 2);
-
-    /* Tie with rank 2 (8,000) -> qualifies at rank 3 */
-    rank = highscore_check(rank_scores[2]);
-    TEST_ASSERT_EQ(rank, 3);
-
-    /* Tie with rank 3 (7,000) -> qualifies at rank 4 */
-    rank = highscore_check(rank_scores[3]);
-    TEST_ASSERT_EQ(rank, 4);
-
-    /* Tie with rank 4 (6,000) -> qualifies at rank 5 */
-    rank = highscore_check(rank_scores[4]);
-    TEST_ASSERT_EQ(rank, 5);
-
-    /* Tie with rank 5 (5,000) -> qualifies at rank 6 */
-    rank = highscore_check(rank_scores[5]);
-    TEST_ASSERT_EQ(rank, 6);
-
-    /* Tie with rank 6 (4,000) -> qualifies at rank 7 */
-    rank = highscore_check(rank_scores[6]);
-    TEST_ASSERT_EQ(rank, 7);
-
-    /* Tie with rank 7 (3,000) -> qualifies at rank 8 */
-    rank = highscore_check(rank_scores[7]);
-    TEST_ASSERT_EQ(rank, 8);
-
-    /* Tie with rank 8 (2,000) -> qualifies at rank 9 */
-    rank = highscore_check(rank_scores[8]);
-    TEST_ASSERT_EQ(rank, 9);
+    /* Test exact tie against each rank 0..8: tie with rank r qualifies at r + 1 */
+    for (r = 0; r < 9; ++r) {
+        rank = highscore_check(rank_scores[r]);
+        TEST_ASSERT_EQ(rank, r + 1);
+    }
 
     /* Tie with rank 9 (1,000) -> does not qualify (-1) */
     rank = highscore_check(rank_scores[9]);

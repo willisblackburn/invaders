@@ -13,7 +13,7 @@
 
 .export sound_init, sound_tick
 .export sfx_play_march, sfx_play_laser
-.export sfx_start_ufo, sfx_stop_ufo
+.export sfx_start_ufo, sfx_stop_ufo, sfx_play_ufo_explosion
 .export sfx_play_invader_explosion, sfx_play_tank_explosion
 .export sfx_play_ufo_start, sfx_play_ufo_stop
 .export sfx_play_invader_hit, sfx_play_player_hit
@@ -28,8 +28,8 @@ sound_init:
         lda     #BANK_VCSS
         sta     BANK_SELECT_C
 
-        ; 1. Set Master Stereo Volumes to unity (128 = 1.0)
-        lda     #128
+        ; 1. Set Master Stereo Volumes to unity (63 = 1.0X in DUF4.3+8 (+1))
+        lda     #VCSS_LEVEL_UNITY
         sta     VCSS_MASTER_LEFT
         sta     VCSS_MASTER_RIGHT
 
@@ -75,37 +75,37 @@ sound_init:
         ; Voice 0: Music Bass (Timbre 0, Center-low)
         lda     #TIMBRE_MUSIC
         sta     VCSS_VOICE_BASE + (0 * VOICE_STRIDE) + V_STYLE
-        lda     #45
+        lda     #50
         sta     VCSS_VOICE_BASE + (0 * VOICE_STRIDE) + V_LEFT_LVL
         sta     VCSS_VOICE_BASE + (0 * VOICE_STRIDE) + V_RIGHT_LVL
 
         ; Voice 1: Music Arpeggio (Timbre 0, Pan Left)
         lda     #TIMBRE_MUSIC
         sta     VCSS_VOICE_BASE + (1 * VOICE_STRIDE) + V_STYLE
-        lda     #50
+        lda     #51
         sta     VCSS_VOICE_BASE + (1 * VOICE_STRIDE) + V_LEFT_LVL
-        lda     #35
+        lda     #48
         sta     VCSS_VOICE_BASE + (1 * VOICE_STRIDE) + V_RIGHT_LVL
 
         ; Voice 2: Music Atmosphere Pad (Timbre 0, Pan Right)
         lda     #TIMBRE_MUSIC
         sta     VCSS_VOICE_BASE + (2 * VOICE_STRIDE) + V_STYLE
-        lda     #35
+        lda     #48
         sta     VCSS_VOICE_BASE + (2 * VOICE_STRIDE) + V_LEFT_LVL
-        lda     #50
+        lda     #51
         sta     VCSS_VOICE_BASE + (2 * VOICE_STRIDE) + V_RIGHT_LVL
 
         ; Voice 3: Music Accent / Counterpoint (Timbre 0, Center)
         lda     #TIMBRE_MUSIC
         sta     VCSS_VOICE_BASE + (3 * VOICE_STRIDE) + V_STYLE
-        lda     #40
+        lda     #49
         sta     VCSS_VOICE_BASE + (3 * VOICE_STRIDE) + V_LEFT_LVL
         sta     VCSS_VOICE_BASE + (3 * VOICE_STRIDE) + V_RIGHT_LVL
 
         ; Voice 4: Invader March (Timbre 1, Balanced Bass)
         lda     #TIMBRE_MARCH
         sta     VCSS_VOICE_BASE + (4 * VOICE_STRIDE) + V_STYLE
-        lda     #62
+        lda     #55
         sta     VCSS_VOICE_BASE + (4 * VOICE_STRIDE) + V_LEFT_LVL
         sta     VCSS_VOICE_BASE + (4 * VOICE_STRIDE) + V_RIGHT_LVL
 
@@ -116,7 +116,7 @@ sound_init:
         sta     VCSS_VOICE_BASE + (5 * VOICE_STRIDE) + V_PITCH_LO
         lda     #>200
         sta     VCSS_VOICE_BASE + (5 * VOICE_STRIDE) + V_PITCH_HI
-        lda     #64
+        lda     #55
         sta     VCSS_VOICE_BASE + (5 * VOICE_STRIDE) + V_LEFT_LVL
         sta     VCSS_VOICE_BASE + (5 * VOICE_STRIDE) + V_RIGHT_LVL
 
@@ -127,7 +127,7 @@ sound_init:
         sta     VCSS_VOICE_BASE + (6 * VOICE_STRIDE) + V_PITCH_LO
         lda     #>1350
         sta     VCSS_VOICE_BASE + (6 * VOICE_STRIDE) + V_PITCH_HI
-        lda     #55
+        lda     #53
         sta     VCSS_VOICE_BASE + (6 * VOICE_STRIDE) + V_LEFT_LVL
         sta     VCSS_VOICE_BASE + (6 * VOICE_STRIDE) + V_RIGHT_LVL
 
@@ -138,7 +138,7 @@ sound_init:
         sta     VCSS_VOICE_BASE + (7 * VOICE_STRIDE) + V_PITCH_LO
         lda     #>NOTE_C4
         sta     VCSS_VOICE_BASE + (7 * VOICE_STRIDE) + V_PITCH_HI
-        lda     #127
+        lda     #VCSS_LEVEL_UNITY
         sta     VCSS_VOICE_BASE + (7 * VOICE_STRIDE) + V_LEFT_LVL
         sta     VCSS_VOICE_BASE + (7 * VOICE_STRIDE) + V_RIGHT_LVL
 
@@ -150,6 +150,7 @@ sound_init:
         stz     sfx_laser_timer
         stz     sfx_explosion_timer
         stz     sfx_ufo_state
+        stz     sfx_ufo_timer
 
         ; Reset Music Sequencer to Start of Score
         lda     #<music_score_data
@@ -182,14 +183,61 @@ sound_tick:
 @check_explosion:
         ; --- Subsystem 2: Explosion SFX Timer ---
         lda     sfx_explosion_timer
-        beq     @check_march
+        beq     @check_ufo_spiral
         dec     sfx_explosion_timer
+
+@check_ufo_spiral:
+        ; --- Subsystem 2b: UFO Crash Spiral Sweep (Voice 6) ---
+        lda     sfx_ufo_state
+        cmp     #2
+        bne     @check_march
+        dec     sfx_ufo_timer
+        bne     @update_ufo_spiral
+        jsr     sfx_stop_ufo
+        jmp     @check_march
+
+@update_ufo_spiral:
+        ; Sweep Voice 6 pitch downward: 180 + (sfx_ufo_timer * 24)
+        ldx     #0
+        lda     sfx_ufo_timer           ; 1..44
+        asl                             ; * 2 (C=0)
+        adc     sfx_ufo_timer           ; * 3 (3..132, C=0)
+        asl                             ; * 6
+        bcc     :+
+        inx
+:       asl                             ; * 12
+        pha
+        txa
+        rol
+        tax
+        pla
+        asl                             ; * 24
+        pha
+        txa
+        rol
+        tax
+        pla
+        clc
+        adc     #180
+        bcc     :+
+        inx
+:       sta     VCSS_VOICE_BASE + (6 * VOICE_STRIDE) + V_PITCH_LO
+        stx     VCSS_VOICE_BASE + (6 * VOICE_STRIDE) + V_PITCH_HI
+        lda     sfx_ufo_timer
+        clc
+        adc     #9                      ; Fade level 53..10 (-0.75 dB/frame)
+        sta     VCSS_VOICE_BASE + (6 * VOICE_STRIDE) + V_LEFT_LVL
+        sta     VCSS_VOICE_BASE + (6 * VOICE_STRIDE) + V_RIGHT_LVL
 
 @check_march:
         ; --- Subsystem 3: Dynamic Invader March Tempo Countdown ---
-        ; Only march during active gameplay when invaders are alive
+        ; Only march during active gameplay when invaders are alive and tank is not exploding
         lda     game_state
         cmp     #1
+        bne     @check_music
+        lda     level_intro_timer
+        bne     @check_music
+        lda     player_die_timer
         bne     @check_music
         lda     invaders_alive_cnt
         beq     @check_music
@@ -358,7 +406,7 @@ sfx_play_laser:
         sta     VCSS_VOICE_BASE + (5 * VOICE_STRIDE) + V_PITCH_LO
         lda     #>200
         sta     VCSS_VOICE_BASE + (5 * VOICE_STRIDE) + V_PITCH_HI
-        lda     #64
+        lda     #55
         sta     VCSS_VOICE_BASE + (5 * VOICE_STRIDE) + V_LEFT_LVL
         sta     VCSS_VOICE_BASE + (5 * VOICE_STRIDE) + V_RIGHT_LVL
 
@@ -399,7 +447,7 @@ sfx_start_ufo:
         sta     VCSS_VOICE_BASE + (6 * VOICE_STRIDE) + V_PITCH_LO
         lda     #>1350
         sta     VCSS_VOICE_BASE + (6 * VOICE_STRIDE) + V_PITCH_HI
-        lda     #55
+        lda     #53
         sta     VCSS_VOICE_BASE + (6 * VOICE_STRIDE) + V_LEFT_LVL
         sta     VCSS_VOICE_BASE + (6 * VOICE_STRIDE) + V_RIGHT_LVL
 
@@ -413,6 +461,12 @@ sfx_stop_ufo:
         sta     BANK_SELECT_C
 
         stz     sfx_ufo_state
+        stz     sfx_ufo_timer
+
+        ; Mute Voice 6 output levels before swapping shared Timbre 1 so any
+        ; active ADSR release tail cannot sound through the bass march patch
+        stz     VCSS_VOICE_BASE + (6 * VOICE_STRIDE) + V_LEFT_LVL
+        stz     VCSS_VOICE_BASE + (6 * VOICE_STRIDE) + V_RIGHT_LVL
         stz     VCSS_VOICE_BASE + (6 * VOICE_STRIDE) + V_VELOCITY
 
         ; Restore Invader March patch into Timbre 1 ($C0A0)
@@ -423,6 +477,59 @@ sfx_stop_ufo:
         inx
         cpx     #TIMBRE_STRIDE
         bne     @restore_march_timbre
+        rts
+
+; ------------------------------------------------------------------------------
+; Public Entry: sfx_play_ufo_explosion
+; Triggers descending UFO warble crash spiral on Voice 6 (Timbre 1) together
+; with a sustained deeper explosion blast on Voice 7 (Timbre 3).
+; ------------------------------------------------------------------------------
+sfx_play_ufo_explosion:
+        lda     #BANK_VCSS
+        sta     BANK_SELECT_C
+
+        ; Ensure UFO warble patch is loaded in Timbre 1 ($C0A0) and Voice 4 is silent
+        stz     VCSS_VOICE_BASE + (4 * VOICE_STRIDE) + V_VELOCITY
+        ldx     #0
+@load_ufo_exp_timbre:
+        lda     timbre_ufo_data, x
+        sta     VCSS_TIMBRE_BASE + (1 * TIMBRE_STRIDE), x
+        inx
+        cpx     #TIMBRE_STRIDE
+        bne     @load_ufo_exp_timbre
+
+        lda     #2
+        sta     sfx_ufo_state
+        lda     #45
+        sta     sfx_ufo_timer
+
+        lda     #TIMBRE_MARCH
+        sta     VCSS_VOICE_BASE + (6 * VOICE_STRIDE) + V_STYLE
+        lda     #<1350
+        sta     VCSS_VOICE_BASE + (6 * VOICE_STRIDE) + V_PITCH_LO
+        lda     #>1350
+        sta     VCSS_VOICE_BASE + (6 * VOICE_STRIDE) + V_PITCH_HI
+        lda     #53
+        sta     VCSS_VOICE_BASE + (6 * VOICE_STRIDE) + V_LEFT_LVL
+        sta     VCSS_VOICE_BASE + (6 * VOICE_STRIDE) + V_RIGHT_LVL
+        lda     #110
+        sta     VCSS_VOICE_BASE + (6 * VOICE_STRIDE) + V_VELOCITY
+
+        ; Trigger sustained mid-low blast on Voice 7 unless tank explosion is active
+        lda     sfx_explosion_timer
+        cmp     #46
+        bcs     @skip_ufo_blast
+        lda     #<90
+        sta     VCSS_VOICE_BASE + (7 * VOICE_STRIDE) + V_PITCH_LO
+        stz     VCSS_VOICE_BASE + (7 * VOICE_STRIDE) + V_PITCH_HI
+        lda     #VCSS_LEVEL_UNITY
+        sta     VCSS_VOICE_BASE + (7 * VOICE_STRIDE) + V_LEFT_LVL
+        sta     VCSS_VOICE_BASE + (7 * VOICE_STRIDE) + V_RIGHT_LVL
+        lda     #127
+        sta     VCSS_VOICE_BASE + (7 * VOICE_STRIDE) + V_VELOCITY
+        lda     #45
+        sta     sfx_explosion_timer
+@skip_ufo_blast:
         rts
 
 ; Aliases for survey report compatibility
@@ -446,7 +553,7 @@ sfx_play_invader_explosion:
         sta     VCSS_VOICE_BASE + (7 * VOICE_STRIDE) + V_PITCH_LO
         lda     #>NOTE_C4
         sta     VCSS_VOICE_BASE + (7 * VOICE_STRIDE) + V_PITCH_HI
-        lda     #127
+        lda     #VCSS_LEVEL_UNITY
         sta     VCSS_VOICE_BASE + (7 * VOICE_STRIDE) + V_LEFT_LVL
         sta     VCSS_VOICE_BASE + (7 * VOICE_STRIDE) + V_RIGHT_LVL
 
@@ -471,7 +578,7 @@ sfx_play_tank_explosion:
         lda     #<40
         sta     VCSS_VOICE_BASE + (7 * VOICE_STRIDE) + V_PITCH_LO
         stz     VCSS_VOICE_BASE + (7 * VOICE_STRIDE) + V_PITCH_HI
-        lda     #127
+        lda     #VCSS_LEVEL_UNITY
         sta     VCSS_VOICE_BASE + (7 * VOICE_STRIDE) + V_LEFT_LVL
         sta     VCSS_VOICE_BASE + (7 * VOICE_STRIDE) + V_RIGHT_LVL
 
@@ -551,19 +658,19 @@ timbre_preset_data:
 ; Dual detuned Triangle + Saw pad with warm Chamberlin low-pass filter
 ; -----------------------------------------------------------------------------
         .byte   (WAVE_TRIANGLE << 4) | 0    ; +0:  OSC1_CTRL (Wave 1 Tri, Shape 0)
-        .byte   220                         ; +1:  OSC1_ATTACK (soft 15ms swell)
-        .byte   140                         ; +2:  OSC1_DECAY
-        .byte   60                          ; +3:  OSC1_SUSTAIN (Auto-release off, sustain 60)
-        .byte   100                         ; +4:  OSC1_RELEASE (~400ms smooth tail)
-        .byte   100                         ; +5:  OSC1_LEVEL
+        .byte   55                          ; +1:  OSC1_ATTACK (UF4.2, ~15ms swell)
+        .byte   35                          ; +2:  OSC1_DECAY (UF4.2)
+        .byte   54                          ; +3:  OSC1_SUSTAIN (0.469X in DUF4.3+8 (+1))
+        .byte   25                          ; +4:  OSC1_RELEASE (UF4.2, ~400ms smooth tail)
+        .byte   59                          ; +5:  OSC1_LEVEL (0.750X)
         .byte   <109                        ; +6:  OSC2_DETUNE_LO (+4 cents chorus)
         .byte   >109                        ; +7:  OSC2_DETUNE_HI
         .byte   (WAVE_SAW << 4) | 0         ; +8:  OSC2_CTRL (Wave 2 Saw, Shape 0)
-        .byte   220                         ; +9:  OSC2_ATTACK
-        .byte   140                         ; +10: OSC2_DECAY
-        .byte   60                          ; +11: OSC2_SUSTAIN
-        .byte   100                         ; +12: OSC2_RELEASE
-        .byte   50                          ; +13: OSC2_LEVEL
+        .byte   55                          ; +9:  OSC2_ATTACK (UF4.2)
+        .byte   35                          ; +10: OSC2_DECAY (UF4.2)
+        .byte   54                          ; +11: OSC2_SUSTAIN (0.469X)
+        .byte   25                          ; +12: OSC2_RELEASE (UF4.2)
+        .byte   51                          ; +13: OSC2_LEVEL (0.375X)
         .byte   0                           ; +14: FM_DEPTH
         .byte   0                           ; +15: FEEDBACK_DEPTH
         .byte   0                           ; +16: NOISE_LEVEL
@@ -572,7 +679,7 @@ timbre_preset_data:
         .byte   FILTER_ENABLE | FILTER_STAGE2 | FILTER_LPF ; +19: FILTER_MODE ($C0)
         .byte   150                         ; +20: FILTER_CUTOFF (warm ~3 kHz cutoff)
         .byte   20                          ; +21: FILTER_RES
-        .byte   64                          ; +22: FILTER_DRIVE (unity gain 1.0)
+        .byte   VCSS_LEVEL_UNITY            ; +22: FILTER_DRIVE (63 = 1.0X unity)
         .byte   0                           ; +23: EG2_DEST_MASK
         .byte   0, 0                        ; +24..25: MOD_ROUTE1, MOD_DEPTH1
         .byte   0, 0                        ; +26..27: MOD_ROUTE2, MOD_DEPTH2
@@ -584,56 +691,131 @@ timbre_preset_data:
 ; Dark menacing dual-oscillator (Saw + detuned Square) bass march
 ; -----------------------------------------------------------------------------
 timbre_march_data:
-        .byte   32, 245, 100, 128, 100, 95, 80, 0
-        .byte   48, 245, 108, 128, 108, 80, 0, 0
-        .byte   0, 0, 0, 192, 78, 120, 90, 0
-        .byte   116, 30, 0, 0, 0, 0, 0, 0
+        .byte   (WAVE_SAW << 4) | 0         ; +0:  OSC1_CTRL (Saw, Shape 0)
+        .byte   61                          ; +1:  OSC1_ATTACK (UF4.2)
+        .byte   25                          ; +2:  OSC1_DECAY (UF4.2)
+        .byte   T_SUSTAIN_AUTO_REL | 0      ; +3:  OSC1_SUSTAIN (Auto-release on, sustain 0)
+        .byte   25                          ; +4:  OSC1_RELEASE (UF4.2)
+        .byte   59                          ; +5:  OSC1_LEVEL (0.750X)
+        .byte   <80                         ; +6:  OSC2_DETUNE_LO
+        .byte   >80                         ; +7:  OSC2_DETUNE_HI
+        .byte   (WAVE_SQUARE << 4) | 0      ; +8:  OSC2_CTRL (Square, Shape 0)
+        .byte   61                          ; +9:  OSC2_ATTACK (UF4.2)
+        .byte   27                          ; +10: OSC2_DECAY (UF4.2)
+        .byte   T_SUSTAIN_AUTO_REL | 0      ; +11: OSC2_SUSTAIN (Auto-release on, sustain 0)
+        .byte   27                          ; +12: OSC2_RELEASE (UF4.2)
+        .byte   57                          ; +13: OSC2_LEVEL (0.625X)
+        .byte   0                           ; +14: FM_DEPTH
+        .byte   0                           ; +15: FEEDBACK_DEPTH
+        .byte   0                           ; +16: NOISE_LEVEL
+        .byte   0                           ; +17: RING_LEVEL
+        .byte   0                           ; +18: OPTIONS
+        .byte   FILTER_ENABLE | FILTER_STAGE2 | FILTER_LPF ; +19: FILTER_MODE ($C0)
+        .byte   78                          ; +20: FILTER_CUTOFF
+        .byte   120                         ; +21: FILTER_RES
+        .byte   66                          ; +22: FILTER_DRIVE (1.375X)
+        .byte   0                           ; +23: EG2_DEST_MASK
+        .byte   (MOD_DST_CUTOFF << 4) | MOD_SRC_EG2, 30 ; +24..25: EG2 -> Cutoff (+30)
+        .byte   0, 0                        ; +26..27: MOD_ROUTE2, MOD_DEPTH2
+        .byte   0, 0                        ; +28..29: MOD_ROUTE3, MOD_DEPTH3
+        .byte   0, 0                        ; +30..31: MOD_ROUTE4, MOD_DEPTH4
+.assert (* - timbre_march_data) = TIMBRE_STRIDE, error, "timbre_march_data must be 32 bytes"
 
 ; -----------------------------------------------------------------------------
 ; Timbre 2: SFX_MISSILE_SHOT ($C0C0)
 ; Overdriven Stage-2 Peak filter sweep + noise + ring mod + EG2 cutoff/drive/res
 ; -----------------------------------------------------------------------------
-        .byte   35, 250, 88, 128, 88, 85, 0, 0
-        .byte   48, 250, 90, 128, 90, 35, 0, 25
-        .byte   127, 60, 0, 197, 32, 110, 90, 16
-        .byte   116, 125, 148, 85, 216, 100, 132, 95
+        .byte   (WAVE_SAW << 4) | 3         ; +0:  OSC1_CTRL (Saw, Shape 3)
+        .byte   63                          ; +1:  OSC1_ATTACK (UF4.2)
+        .byte   22                          ; +2:  OSC1_DECAY (UF4.2)
+        .byte   T_SUSTAIN_AUTO_REL | 0      ; +3:  OSC1_SUSTAIN (Auto-release on, sustain 0)
+        .byte   22                          ; +4:  OSC1_RELEASE (UF4.2)
+        .byte   58                          ; +5:  OSC1_LEVEL (0.688X)
+        .byte   0                           ; +6:  OSC2_DETUNE_LO
+        .byte   0                           ; +7:  OSC2_DETUNE_HI
+        .byte   (WAVE_SQUARE << 4) | 0      ; +8:  OSC2_CTRL (Square, Shape 0)
+        .byte   63                          ; +9:  OSC2_ATTACK (UF4.2)
+        .byte   23                          ; +10: OSC2_DECAY (UF4.2)
+        .byte   T_SUSTAIN_AUTO_REL | 0      ; +11: OSC2_SUSTAIN (Auto-release on, sustain 0)
+        .byte   23                          ; +12: OSC2_RELEASE (UF4.2)
+        .byte   48                          ; +13: OSC2_LEVEL (0.281X)
+        .byte   0                           ; +14: FM_DEPTH
+        .byte   25                          ; +15: FEEDBACK_DEPTH
+        .byte   VCSS_LEVEL_UNITY            ; +16: NOISE_LEVEL (63 = 1.0X)
+        .byte   54                          ; +17: RING_LEVEL (0.469X)
+        .byte   0                           ; +18: OPTIONS
+        .byte   FILTER_ENABLE | FILTER_STAGE2 | FILTER_PEAK ; +19: FILTER_MODE ($C5)
+        .byte   32                          ; +20: FILTER_CUTOFF
+        .byte   110                         ; +21: FILTER_RES
+        .byte   66                          ; +22: FILTER_DRIVE (1.375X base)
+        .byte   EG2_DST_NOISE               ; +23: EG2_DEST_MASK (EG2 -> Noise Level)
+        .byte   (MOD_DST_CUTOFF << 4) | MOD_SRC_EG2, 125   ; +24..25: EG2 -> Cutoff (+125)
+        .byte   (MOD_DST_DRIVE << 4) | MOD_SRC_EG2, 14     ; +26..27: EG2 -> Drive (+14 -> ~4.0X peak)
+        .byte   (MOD_DST_DETUNE1 << 4) | MOD_SRC_NOISE, 100 ; +28..29: Noise -> Osc1 Detune (+100)
+        .byte   (MOD_DST_RES << 4) | MOD_SRC_EG2, 95       ; +30..31: EG2 -> Resonance (+95)
 
 ; -----------------------------------------------------------------------------
 ; Timbre 3: SFX_EXPLOSION ($C0E0)
-; Osc 1 saw (ADSR 240,128,64,54 + auto-release), Osc 2 octave +1 (ADSR 255,128,64,128),
-; Noise level 40 driven from Osc 2, Ring level 64; all other settings 0.
+; Osc 1 saw (ADSR 60,32,55,14 + auto-release), Osc 2 octave +1 (ADSR 63,32,55,32),
+; Noise level 49 driven from Osc 2, Ring level 55; all other settings 0.
 ; -----------------------------------------------------------------------------
         .byte   (WAVE_SAW << 4) | 0         ; +0:  OSC1_CTRL (Saw, shape 0)
-        .byte   240                         ; +1:  OSC1_ATTACK
-        .byte   128                         ; +2:  OSC1_DECAY
-        .byte   $80 | 64                    ; +3:  OSC1_SUSTAIN (Auto-release on, 64)
-        .byte   54                          ; +4:  OSC1_RELEASE
+        .byte   60                          ; +1:  OSC1_ATTACK (UF4.2)
+        .byte   32                          ; +2:  OSC1_DECAY (UF4.2)
+        .byte   T_SUSTAIN_AUTO_REL | 55     ; +3:  OSC1_SUSTAIN (Auto-release on, 0.50X)
+        .byte   14                          ; +4:  OSC1_RELEASE (UF4.2)
         .byte   0                           ; +5:  OSC1_LEVEL
         .byte   0                           ; +6:  OSC2_DETUNE_LO
         .byte   0                           ; +7:  OSC2_DETUNE_HI
         .byte   0                           ; +8:  OSC2_CTRL
-        .byte   255                         ; +9:  OSC2_ATTACK
-        .byte   128                         ; +10: OSC2_DECAY
-        .byte   64                          ; +11: OSC2_SUSTAIN
-        .byte   128                         ; +12: OSC2_RELEASE
+        .byte   63                          ; +9:  OSC2_ATTACK (UF4.2)
+        .byte   32                          ; +10: OSC2_DECAY (UF4.2)
+        .byte   55                          ; +11: OSC2_SUSTAIN (0.50X)
+        .byte   32                          ; +12: OSC2_RELEASE (UF4.2)
         .byte   0                           ; +13: OSC2_LEVEL
         .byte   0                           ; +14: FM_DEPTH
         .byte   0                           ; +15: FEEDBACK_DEPTH
-        .byte   40                          ; +16: NOISE_LEVEL
-        .byte   64                          ; +17: RING_LEVEL
+        .byte   49                          ; +16: NOISE_LEVEL (0.3125X)
+        .byte   55                          ; +17: RING_LEVEL (0.50X)
         .byte   (1 << 4) | $08 | $04        ; +18: OPTIONS (Osc 2 octave +1, ring<-noise, noise<-Osc 2)
         .byte   0, 0, 0, 0, 0               ; +19..23: FILTER_MODE..EG2_DEST_MASK
         .byte   0, 0, 0, 0, 0, 0, 0, 0      ; +24..31: MOD_ROUTE1..MOD_DEPTH4
+.assert (* - timbre_preset_data) = (4 * TIMBRE_STRIDE), error, "timbre_preset_data must be 128 bytes"
 
 ; -----------------------------------------------------------------------------
 ; Alternate Timbre 1 Patch: SFX_UFO ($C0A0 while UFO is on screen)
 ; Warm resonant 2-stage LPF Triangle+Sine warble driven by Global LFO 1
 ; -----------------------------------------------------------------------------
 timbre_ufo_data:
-        .byte   16, 240, 100, 127, 100, 115, 40, 0
-        .byte   0, 240, 100, 127, 100, 80, 0, 0
-        .byte   0, 0, 0, 192, 115, 135, 75, 0
-        .byte   213, 127, 213, 127, 117, 65, 0, 0
+        .byte   (WAVE_TRIANGLE << 4) | 0    ; +0:  OSC1_CTRL (Triangle, Shape 0)
+        .byte   60                          ; +1:  OSC1_ATTACK (UF4.2)
+        .byte   25                          ; +2:  OSC1_DECAY (UF4.2)
+        .byte   VCSS_LEVEL_UNITY            ; +3:  OSC1_SUSTAIN (63 = 1.0X)
+        .byte   25                          ; +4:  OSC1_RELEASE (UF4.2)
+        .byte   61                          ; +5:  OSC1_LEVEL (0.875X)
+        .byte   <40                         ; +6:  OSC2_DETUNE_LO
+        .byte   >40                         ; +7:  OSC2_DETUNE_HI
+        .byte   (WAVE_SINE << 4) | 0        ; +8:  OSC2_CTRL (Sine, Shape 0)
+        .byte   60                          ; +9:  OSC2_ATTACK (UF4.2)
+        .byte   25                          ; +10: OSC2_DECAY (UF4.2)
+        .byte   VCSS_LEVEL_UNITY            ; +11: OSC2_SUSTAIN (63 = 1.0X)
+        .byte   25                          ; +12: OSC2_RELEASE (UF4.2)
+        .byte   57                          ; +13: OSC2_LEVEL (0.625X)
+        .byte   0                           ; +14: FM_DEPTH
+        .byte   0                           ; +15: FEEDBACK_DEPTH
+        .byte   0                           ; +16: NOISE_LEVEL
+        .byte   0                           ; +17: RING_LEVEL
+        .byte   0                           ; +18: OPTIONS
+        .byte   FILTER_ENABLE | FILTER_STAGE2 | FILTER_LPF ; +19: FILTER_MODE ($C0)
+        .byte   115                         ; +20: FILTER_CUTOFF
+        .byte   135                         ; +21: FILTER_RES
+        .byte   64                          ; +22: FILTER_DRIVE (1.125X)
+        .byte   0                           ; +23: EG2_DEST_MASK
+        .byte   (MOD_DST_DETUNE1 << 4) | MOD_SRC_LFO1, 127 ; +24..25: LFO1 -> Osc1 Detune (+127)
+        .byte   (MOD_DST_DETUNE1 << 4) | MOD_SRC_LFO1, 127 ; +26..27: LFO1 -> Osc1 Detune (+127)
+        .byte   (MOD_DST_CUTOFF << 4) | MOD_SRC_LFO1, 65   ; +28..29: LFO1 -> Cutoff (+65)
+        .byte   0, 0                        ; +30..31: MOD_ROUTE4, MOD_DEPTH4
+.assert (* - timbre_ufo_data) = TIMBRE_STRIDE, error, "timbre_ufo_data must be 32 bytes"
 
 
 ; -----------------------------------------------------------------------------

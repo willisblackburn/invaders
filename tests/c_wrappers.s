@@ -59,6 +59,8 @@
 .export _ufo_timer              = ufo_timer
 .export _ufo_score_timer        = ufo_score_timer
 .export _ufo_last_score         = ufo_last_score
+.export _ufo_score_idx          = ufo_score_idx
+.export _ufo_score_col          = ufo_score_col
 
 .export _sound_march_tempo      = sound_march_tempo
 .export _sound_march_timer      = sound_march_timer
@@ -66,6 +68,7 @@
 .export _sfx_laser_timer        = sfx_laser_timer
 .export _sfx_explosion_timer    = sfx_explosion_timer
 .export _sfx_ufo_state          = sfx_ufo_state
+.export _sfx_ufo_timer          = sfx_ufo_timer
 
 .export _shield_px_x            = shield_px_x
 .export _shield_px_y            = shield_px_y
@@ -78,6 +81,8 @@
 .export _hiscore_cursor_char    = hiscore_cursor_char
 .export _title_blink_timer      = title_blink_timer
 .export _key_debounce           = key_debounce
+.export _current_level          = current_level
+.export _level_intro_timer      = level_intro_timer
 
 ; BSS Buffer Exports
 .export _hiscore_table          = hiscore_table
@@ -87,6 +92,15 @@
 .export _invader_pos_y          = invader_pos_y
 .export _crater_masks           = crater_masks
 .export _str_lives              = str_lives
+.export _str_ufo_popup          = str_ufo_popup
+.export _str_level_banner       = str_level_banner
+.export _exp_active             = exp_active
+.export _exp_x_lo               = exp_x_lo
+.export _exp_x_hi               = exp_x_hi
+.export _exp_y_lo               = exp_y_lo
+.export _exp_y_hi               = exp_y_hi
+.export _exp_timer              = exp_timer
+.export _exp_frame              = exp_frame
 
 ; ------------------------------------------------------------------------------
 ; Subsystem 1: Invaders Engine Wrappers
@@ -257,6 +271,10 @@ _sfx_start_ufo:
 _sfx_stop_ufo:
         jmp     sfx_stop_ufo
 
+.export _sfx_play_ufo_explosion
+_sfx_play_ufo_explosion:
+        jmp     sfx_play_ufo_explosion
+
 .export _sfx_play_invader_explosion
 _sfx_play_invader_explosion:
         jmp     sfx_play_invader_explosion
@@ -277,9 +295,17 @@ _ufo_init:
 _ufo_update:
         jmp     ufo_update
 
+.export _ufo_clear_popup
+_ufo_clear_popup:
+        jmp     ufo_clear_popup
+
 .export _game_start_new
 _game_start_new:
         jmp     game_start_new
+
+.export _game_step_playing
+_game_step_playing:
+        jmp     game_step_playing
 
 .export _missiles_init
 _missiles_init:
@@ -304,6 +330,26 @@ _update_ufo_sprite:
 .export _update_missile_sprites
 _update_missile_sprites:
         jmp     update_missile_sprites
+
+.export _update_explosion_sprites
+_update_explosion_sprites:
+        jmp     update_explosion_sprites
+
+.export _explosions_init
+_explosions_init:
+        jmp     explosions_init
+
+.export _explosions_spawn_ufo
+_explosions_spawn_ufo:
+        jmp     explosions_spawn_ufo
+
+.export _explosions_spawn_tank
+_explosions_spawn_tank:
+        jmp     explosions_spawn_tank
+
+.export _explosions_update
+_explosions_update:
+        jmp     explosions_update
 
 .export _player_init
 _player_init:
@@ -332,6 +378,14 @@ _title_screen_update:
 .export _hud_update_lives
 _hud_update_lives:
         jmp     hud_update_lives
+
+.export _level_banner_show
+_level_banner_show:
+        jmp     level_banner_show
+
+.export _level_banner_clear
+_level_banner_clear:
+        jmp     level_banner_clear
 
 ; ------------------------------------------------------------------------------
 ; Mock Hardware Environment & OS Stub Helpers
@@ -369,6 +423,14 @@ os_stub_table:
 .export _reset_mock_environment
 _reset_mock_environment:
         jsr     _install_os_stubs
+        stz     current_wave
+        lda     #1
+        sta     current_level
+        stz     current_level+1
+        stz     player_die_timer
+        stz     level_intro_timer
+        stz     ufo_score_timer
+        stz     exp_active
         ; Zero out shield memory $A000-$AFFF
         lda     #0
         tax

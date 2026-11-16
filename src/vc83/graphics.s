@@ -4,7 +4,8 @@
 
 .export graphics_init, graphics_update_starfield, blit_invader
 .export graphics_clear_layer2, update_player_sprite, update_ufo_sprite, update_missile_sprites
-.export draw_string_l0, draw_char_l0, clear_l0_rows
+.export update_explosion_sprites
+.export draw_string_l0, draw_string_l0_fg = draw_string_l0, draw_char_l0, clear_l0_rows
 .export graphics_hide_gameplay, graphics_show_gameplay
 
 ; Invader missile sprite base offset table
@@ -12,6 +13,13 @@ im_sprite_table:
         .byte   (SPRITE_INV_MISSILE0 * SPRITE_STRIDE)
         .byte   (SPRITE_INV_MISSILE1 * SPRITE_STRIDE)
         .byte   (SPRITE_INV_MISSILE2 * SPRITE_STRIDE)
+
+; Explosion melded sprite group root byte offsets (Groups 3..6)
+exp_sprite_table:
+        .byte   (SPRITE_EXP0_ROOT * SPRITE_STRIDE)
+        .byte   (SPRITE_EXP1_ROOT * SPRITE_STRIDE)
+        .byte   (SPRITE_EXP2_ROOT * SPRITE_STRIDE)
+        .byte   (SPRITE_EXP3_ROOT * SPRITE_STRIDE)
 
 ; ==============================================================================
 ; graphics_init - Full VCGA Graphics Subsystem Initialization
@@ -63,7 +71,7 @@ graphics_init:
         stz     VCGA_BG_PALETTE     ; Palette 0
         stz     VCGA_BG_COLOR       ; Color 0 (Black border)
         stz     VCGA_SPRITE_LAYER   ; Sprite group depths under Layer 0
-        lda     #$03                ; Melded Group 0 (Tank) and Group 1 (UFO)
+        lda     #$7B                ; Melded Groups 0 (Tank), 1 (UFO), and 3..6 (Explosions)
         sta     VCGA_SPRITE_MELD
 
         ; 5. Configure Layer 0: Tilemap HUD (40x25, 4bpp, Bank $A2, 2X stretch)
@@ -159,16 +167,8 @@ graphics_init:
         ldx     #1
         jsr     draw_string_l0
 
-        ; Row 24: Lives Mini-tanks (Col 1), CREDIT 00 (Col 28)
+        ; Row 24: Lives Mini-tanks (Col 1)
         jsr     hud_update_lives
-
-        lda     #<str_credit
-        sta     ptr1
-        lda     #>str_credit
-        sta     ptr1+1
-        lda     #28
-        ldx     #24
-        jsr     draw_string_l0
 
         ; 6. Configure Layer 1: Shields 2bpp Bitmap (Y=144..175)
         lda     #<ACTIVE_X
@@ -362,19 +362,30 @@ graphics_init:
         lda     #STRETCH_2X
         sta     VCGA_SPRITE_BASE + (SPRITE_INV_MISSILE2 * SPRITE_STRIDE) + S_FLAGS
 
-        ; Disable remaining sprites 12..31
-        ldx     #12
+        ; Initialize Melded Explosion Groups 3..6 (Sprites 12..27) and disable 28..31
+        ldx     #0
+@init_exp_groups:
+        ldy     exp_sprite_table, x
+        lda     #(ATTR_TRANSPARENT | (4 << 4) | (3 << 2) | ATTR_BPP_4)
+        sta     VCGA_SPRITE_BASE + S_ATTR, y
+        lda     #STRETCH_2X
+        sta     VCGA_SPRITE_BASE + S_FLAGS, y
+        lda     #0
+        sta     VCGA_SPRITE_BASE + S_COLOR_SHIFT, y
+        inx
+        cpx     #4
+        bne     @init_exp_groups
+
+        ; Disable remaining sprites 28..31
+        ldx     #28
 @disable_sprites:
         txa
         asl
         asl
         asl
-        tay                             ; Preserve loop counter
-        phx
-        tya
-        tax
-        stz     VCGA_SPRITE_BASE + S_FLAGS, x
-        plx
+        tay
+        lda     #0
+        sta     VCGA_SPRITE_BASE + S_FLAGS, y
         inx
         cpx     #32
         bne     @disable_sprites
@@ -1073,6 +1084,90 @@ update_missile_sprites:
         rts
 
 ; ==============================================================================
+; update_explosion_sprites - Update Hardware Sprites for 4-Sprite Explosion Burst
+; ==============================================================================
+update_explosion_sprites:
+        lda     #BANK_VCGA
+        sta     BANK_SELECT_D
+
+        ldx     #0
+@exp_loop:
+        ldy     exp_sprite_table, x
+        lda     exp_active
+        beq     @exp_slot_off
+        lda     exp_frame, x
+        bmi     @exp_slot_off
+
+        ; Transform exp_x to screen coordinate: ACTIVE_X + (exp_x * 2)
+        lda     exp_x_lo, x
+        asl
+        sta     tmp1
+        lda     exp_x_hi, x
+        rol
+        sta     tmp1+1
+        clc
+        lda     tmp1
+        adc     #<ACTIVE_X
+        sta     VCGA_SPRITE_BASE + S_X, y
+        lda     tmp1+1
+        adc     #>ACTIVE_X
+        sta     VCGA_SPRITE_BASE + S_X + 1, y
+
+        ; Transform exp_y to screen coordinate: ACTIVE_Y + (exp_y * 2)
+        lda     exp_y_lo, x
+        asl
+        sta     tmp1
+        lda     exp_y_hi, x
+        rol
+        sta     tmp1+1
+        clc
+        lda     tmp1
+        adc     #<ACTIVE_Y
+        sta     VCGA_SPRITE_BASE + S_Y, y
+        lda     tmp1+1
+        adc     #>ACTIVE_Y
+        sta     VCGA_SPRITE_BASE + S_Y + 1, y
+
+        ; Select 4 quadrant tiles: base + (exp_frame * 4) + 0..3
+        lda     exp_frame, x
+        asl
+        asl
+        sta     tmp1
+        lda     exp_active
+        cmp     #2
+        beq     @tank_tiles
+        lda     #TILE_EXP_UFO_BASE
+        bra     @set_tiles
+@tank_tiles:
+        lda     #TILE_EXP_TANK_BASE
+@set_tiles:
+        clc
+        adc     tmp1
+        sta     VCGA_SPRITE_BASE + (0 * SPRITE_STRIDE) + S_TILE, y
+        inc     A
+        sta     VCGA_SPRITE_BASE + (1 * SPRITE_STRIDE) + S_TILE, y
+        inc     A
+        sta     VCGA_SPRITE_BASE + (2 * SPRITE_STRIDE) + S_TILE, y
+        inc     A
+        sta     VCGA_SPRITE_BASE + (3 * SPRITE_STRIDE) + S_TILE, y
+
+        lda     #(ATTR_TRANSPARENT | (4 << 4) | (3 << 2) | ATTR_BPP_4)
+        sta     VCGA_SPRITE_BASE + S_ATTR, y
+        lda     #(SPRITE_ENABLE | SPRITE_Z_OVERRIDE | STRETCH_2X)
+        sta     VCGA_SPRITE_BASE + S_FLAGS, y
+        bra     @exp_next
+
+@exp_slot_off:
+        lda     #STRETCH_2X
+        sta     VCGA_SPRITE_BASE + S_FLAGS, y
+
+@exp_next:
+        inx
+        cpx     #4
+        bne     @exp_loop
+        rts
+
+; ==============================================================================
 ; graphics_hide_gameplay - Hide Layers 1 & 2 and Gameplay Sprites for UI Screens
 ; ==============================================================================
 graphics_hide_gameplay:
@@ -1089,6 +1184,10 @@ graphics_hide_gameplay:
         sta     VCGA_SPRITE_BASE + (SPRITE_INV_MISSILE0 * SPRITE_STRIDE) + S_FLAGS
         sta     VCGA_SPRITE_BASE + (SPRITE_INV_MISSILE1 * SPRITE_STRIDE) + S_FLAGS
         sta     VCGA_SPRITE_BASE + (SPRITE_INV_MISSILE2 * SPRITE_STRIDE) + S_FLAGS
+        sta     VCGA_SPRITE_BASE + (SPRITE_EXP0_ROOT * SPRITE_STRIDE) + S_FLAGS
+        sta     VCGA_SPRITE_BASE + (SPRITE_EXP1_ROOT * SPRITE_STRIDE) + S_FLAGS
+        sta     VCGA_SPRITE_BASE + (SPRITE_EXP2_ROOT * SPRITE_STRIDE) + S_FLAGS
+        sta     VCGA_SPRITE_BASE + (SPRITE_EXP3_ROOT * SPRITE_STRIDE) + S_FLAGS
         rts
 
 ; ==============================================================================

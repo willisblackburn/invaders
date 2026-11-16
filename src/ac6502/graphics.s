@@ -4,7 +4,8 @@
 
 .export graphics_init, graphics_update_starfield, blit_invader
 .export graphics_clear_layer2, update_player_sprite, update_ufo_sprite, update_missile_sprites
-.export draw_string_l0, draw_char_l0, clear_l0_rows
+.export update_explosion_sprites
+.export draw_string_l0, draw_string_l0_fg, draw_char_l0, clear_l0_rows
 .export graphics_hide_gameplay, graphics_show_gameplay
 .export hal_select_shields, hal_sync_shields, hal_sync_shield_crater
 
@@ -192,7 +193,7 @@ graphics_init:
         lda     #$18
         ldx     #VDP_REG_SPRPAT         ; $C000
         jsr     vdp_set_reg
-        lda     #61                     ; 61 active sprites (Tank, UFO, 4 Missiles, 55 Invaders)
+        lda     #64                     ; 64 active sprites (Tank, UFO, 4 Missiles, 55 Invaders, 3 Burst)
         ldx     #VDP_REG_SPRCOUNT
         jsr     vdp_set_reg
         lda     #$21                    ; 4bpp (10), $D0 terminator off (0), sprites enabled (1)
@@ -313,11 +314,11 @@ graphics_init:
 ; ac_init_sprite_patterns - Populate $C000 Sprite Pattern Table
 ; ==============================================================================
 ac_init_sprite_patterns:
-        ; 1. Clear $C000..$CBFF (96 patterns = 3072 bytes = 12 pages) to $00
+        ; 1. Clear $C000..$CEFF (120 patterns = 3840 bytes = 15 pages) to $00
         lda     #<VRAM_SPR_PAT
         ldx     #>VRAM_SPR_PAT
         jsr     vdp_set_write
-        ldx     #12
+        ldx     #15
         ldy     #0
         lda     #0
 @clr_sprpat:
@@ -440,6 +441,25 @@ ac_init_sprite_patterns:
         plx
         dex
         bne     @msl_pat_loop
+
+        ; 5. Upload 8 UFO & Tank Explosion 16x16 frames (Patterns 84..112 at $CA80, 1024B = 4 pages)
+        lda     #<(VRAM_SPR_PAT + (AC_PAT_EXP_UFO_BASE * 32))
+        ldx     #>(VRAM_SPR_PAT + (AC_PAT_EXP_UFO_BASE * 32))
+        jsr     vdp_set_write
+        lda     #<ac6502_explosion_sprites
+        sta     ptr1
+        lda     #>ac6502_explosion_sprites
+        sta     ptr1+1
+        ldx     #4                      ; 4 pages x 256 bytes = 1024 bytes
+        ldy     #0
+@exp_pat_loop:
+        lda     (ptr1), y
+        sta     VC_DATA
+        iny
+        bne     @exp_pat_loop
+        inc     ptr1+1
+        dex
+        bne     @exp_pat_loop
         rts
 
 ; ==============================================================================
@@ -634,6 +654,38 @@ draw_string_l0:
 @str_done:
         rts
 
+; draw_string_l0_fg: A = Column (0..39), X = Logical Row (0..24), ptr1 = String Address
+; Sets Priority=1 ($40) in Layer 1 Attribute Table so text renders in front of sprites.
+draw_string_l0_fg:
+        jsr     l1_name_addr
+        pha                             ; Save Name Table lo
+        phx                             ; Save Name Table hi
+        jsr     vdp_set_write
+        ldy     #0
+@fg_str_loop:
+        lda     (ptr1), y
+        beq     @fg_str_done
+        sta     VC_DATA
+        iny
+        bne     @fg_str_loop
+@fg_str_done:
+        plx                             ; Restore Name Table hi
+        txa
+        clc
+        adc     #$08                    ; Attribute Table hi ($1800 = $1000 + $0800)
+        tax
+        pla                             ; Restore Name Table lo
+        cpy     #0
+        beq     @fg_attr_done
+        jsr     vdp_set_write
+        lda     #$40                    ; Priority=1 ($40) | Sub-palette 0
+@fg_attr_loop:
+        sta     VC_DATA
+        dey
+        bne     @fg_attr_loop
+@fg_attr_done:
+        rts
+
 ; draw_char_l0: A = Character/Tile, X = Column (0..39), Y = Logical Row (0..24)
 draw_char_l0:
         pha                             ; Save char
@@ -648,6 +700,7 @@ draw_char_l0:
         rts
 
 ; clear_l0_rows: Clear Layer 1 rows A to X (inclusive) with TILE_SPACE ($20)
+; and reset their Layer 1 Attribute Table entries ($1800) to $00.
 clear_l0_rows:
         sta     tmp1                    ; Start row
         txa
@@ -659,6 +712,8 @@ clear_l0_rows:
         ldx     tmp1                    ; X = start row
         lda     #0                      ; A = col 0
         jsr     l1_name_addr
+        pha                             ; Save Name Table lo
+        phx                             ; Save Name Table hi
         jsr     vdp_set_write
 
         ldx     tmp1+1                  ; Number of 40-column rows to clear
@@ -671,6 +726,25 @@ clear_l0_rows:
         bne     @col_clr
         dex
         bne     @row_clr
+
+        plx                             ; Restore Name Table hi
+        txa
+        clc
+        adc     #$08                    ; Attribute Table hi ($1800 = $1000 + $0800)
+        tax
+        pla                             ; Restore Name Table lo
+        jsr     vdp_set_write
+
+        ldx     tmp1+1
+        lda     #$00
+@attr_row_clr:
+        ldy     #40
+@attr_col_clr:
+        sta     VC_DATA
+        dey
+        bne     @attr_col_clr
+        dex
+        bne     @attr_row_clr
         rts
 
 ; ==============================================================================
@@ -779,16 +853,27 @@ graphics_clear_layer2:
 
 ; update_player_sprite - Update Slot 0 ($2000) for Player Tank
 update_player_sprite:
+        lda     player_alive
+        bne     @alive
+        ; Preserve Slot 0 while Tank explosion particle 3 is active in it
+        lda     exp_active
+        cmp     #2
+        bne     @park_tank
+        lda     exp_frame + 3
+        bpl     @tank_done
+@park_tank:
+        lda     #<(VRAM_SPR_ATTR + (AC_SPR_TANK * 4))
+        ldx     #>(VRAM_SPR_ATTR + (AC_SPR_TANK * 4))
+        jsr     vdp_set_write
+        lda     #$F0
+        sta     VC_DATA
+@tank_done:
+        rts
+@alive:
         lda     #<(VRAM_SPR_ATTR + (AC_SPR_TANK * 4))
         ldx     #>(VRAM_SPR_ATTR + (AC_SPR_TANK * 4))
         jsr     vdp_set_write
 
-        lda     player_alive
-        bne     @alive
-        lda     #$F0
-        sta     VC_DATA
-        rts
-@alive:
         lda     player_y
         clc
         adc     #AC_Y_OFFSET_PX
@@ -810,16 +895,26 @@ update_player_sprite:
 
 ; update_ufo_sprite - Update Slot 1 ($2004) for Mystery UFO
 update_ufo_sprite:
+        lda     ufo_active
+        bne     @active
+        ; Preserve Slot 1 while UFO explosion particle 3 is active in it
+        lda     exp_active
+        cmp     #1
+        bne     @park_ufo
+        lda     exp_frame + 3
+        bpl     @ufo_done
+@park_ufo:
         lda     #<(VRAM_SPR_ATTR + (AC_SPR_UFO * 4))
         ldx     #>(VRAM_SPR_ATTR + (AC_SPR_UFO * 4))
         jsr     vdp_set_write
-
-        lda     ufo_active
-        bne     @active
         lda     #$F0
         sta     VC_DATA
+@ufo_done:
         rts
 @active:
+        lda     #<(VRAM_SPR_ATTR + (AC_SPR_UFO * 4))
+        ldx     #>(VRAM_SPR_ATTR + (AC_SPR_UFO * 4))
+        jsr     vdp_set_write
         lda     ufo_y
         clc
         adc     #AC_Y_OFFSET_PX
@@ -944,13 +1039,13 @@ update_missile_sprites:
 ; Gameplay Layer Visibility & Bunker Shield Tile Sync
 ; ==============================================================================
 
-; graphics_hide_gameplay - Park all 61 sprites and reset Layer 1 rows 19..20 to HUD sub-palette
+; graphics_hide_gameplay - Park all 64 sprites and reset Layer 1 rows 19..20 to HUD sub-palette
 graphics_hide_gameplay:
-        ; 1. Park all 61 sprites ($2000..$20F3)
+        ; 1. Park all 64 sprites ($2000..$20FF)
         lda     #<VRAM_SPR_ATTR
         ldx     #>VRAM_SPR_ATTR
         jsr     vdp_set_write
-        ldx     #61
+        ldx     #64
         lda     #$F0
 @hide_spr:
         sta     VC_DATA
@@ -1047,6 +1142,101 @@ graphics_show_gameplay:
 
 ; hal_select_shields - No-op on AC6502 (shield_ram_buf is always in main RAM)
 hal_select_shields:
+        rts
+
+; update_explosion_sprites - Update Slots 61..63 + Slot 1 (UFO) or Slot 0 (Tank)
+update_explosion_sprites:
+        ; 1. Stream explosion particles 0..2 into Slots 61..63 ($20F4..$20FF)
+        lda     #<(VRAM_SPR_ATTR + (AC_SPR_EXP0 * 4))
+        ldx     #>(VRAM_SPR_ATTR + (AC_SPR_EXP0 * 4))
+        jsr     vdp_set_write
+
+        ldx     #0
+@exp_stream_loop:
+        jsr     ac_write_exp_slot
+        inx
+        cpx     #3
+        bne     @exp_stream_loop
+
+        ; 2. Route particle 3 to Slot 1 (UFO burst) or Slot 0 (Tank burst)
+        lda     exp_active
+        beq     @exp_sync_shared_off
+        cmp     #2
+        beq     @exp_slot3_tank
+
+        ; UFO burst: particle 3 uses Slot 1 ($2004) while active
+        lda     exp_frame + 3
+        bmi     @exp_park_ufo_slot
+        lda     #<(VRAM_SPR_ATTR + (AC_SPR_UFO * 4))
+        ldx     #>(VRAM_SPR_ATTR + (AC_SPR_UFO * 4))
+        jsr     vdp_set_write
+        ldx     #3
+        jmp     ac_write_exp_slot
+@exp_park_ufo_slot:
+        jmp     update_ufo_sprite
+
+@exp_slot3_tank:
+        ; Tank burst: particle 3 uses Slot 0 ($2000) while active
+        lda     exp_frame + 3
+        bmi     @exp_park_tank_slot
+        lda     #<(VRAM_SPR_ATTR + (AC_SPR_TANK * 4))
+        ldx     #>(VRAM_SPR_ATTR + (AC_SPR_TANK * 4))
+        jsr     vdp_set_write
+        ldx     #3
+        jmp     ac_write_exp_slot
+@exp_park_tank_slot:
+        jmp     update_player_sprite
+
+@exp_sync_shared_off:
+        jsr     update_player_sprite
+        jmp     update_ufo_sprite
+
+; Write 4-byte PICOVDP sprite attribute entry for explosion particle X to VC_DATA
+; Preserves: X
+ac_write_exp_slot:
+        lda     exp_active
+        beq     @park_exp
+        lda     exp_frame, x
+        bmi     @park_exp
+
+        lda     exp_y_lo, x
+        clc
+        adc     #AC_Y_OFFSET_PX
+        sta     VC_DATA                 ; +0: Y
+
+        lda     exp_x_lo, x
+        sta     VC_DATA                 ; +1: X low
+
+        lda     exp_frame, x
+        asl
+        asl                             ; frame * 4
+        sta     tmp_y
+        lda     exp_active
+        cmp     #2
+        beq     @tank_pat
+        lda     #AC_PAT_EXP_UFO_BASE
+        bra     @emit_pat
+@tank_pat:
+        lda     #AC_PAT_EXP_TANK_BASE
+@emit_pat:
+        clc
+        adc     tmp_y
+        sta     VC_DATA                 ; +2: Pattern
+
+        lda     exp_x_hi, x
+        lsr                             ; Bit 0 (X bit 8) -> Carry
+        lda     #$43                    ; Priority=1 ($40) | Sub-palette 3 ($03)
+        bcc     :+
+        ora     #$80
+:       sta     VC_DATA                 ; +3: Attr
+        rts
+
+@park_exp:
+        lda     #$F0
+        sta     VC_DATA
+        stz     VC_DATA
+        stz     VC_DATA
+        stz     VC_DATA
         rts
 
 ; hal_sync_shields - Convert all 4 bunkers from 2bpp shield_ram_buf to 4bpp tiles 128..151 ($9000)

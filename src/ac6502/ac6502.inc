@@ -138,6 +138,9 @@ AC_SPR_IMISSILE0    = 3                 ; Slot 3: Invader Missile 0 (Sub-palette
 AC_SPR_IMISSILE1    = 4                 ; Slot 4: Invader Missile 1 (Sub-palette 3)
 AC_SPR_IMISSILE2    = 5                 ; Slot 5: Invader Missile 2 (Sub-palette 3)
 AC_SPR_INVADER_BASE = 6                 ; Slots 6..60: Invaders 0..54 (Sub-palette 2)
+AC_SPR_EXP0         = 61                ; Slot 61: Explosion Particle 0 (Sub-palette 3)
+AC_SPR_EXP1         = 62                ; Slot 62: Explosion Particle 1 (Sub-palette 3)
+AC_SPR_EXP2         = 63                ; Slot 63: Explosion Particle 2 (Sub-palette 3)
 
 ; Sprite Pattern Indices (counting 8x8 tiles in $C000; 16x16 sprite uses 4 consecutive):
 AC_PAT_INVADER_BASE = 0                 ; Patterns 0..32: 9 Invader/Explosion frames (f * 4)
@@ -145,6 +148,8 @@ AC_PAT_TANK         = 36                ; Pattern 36: Player Tank (16x16)
 AC_PAT_UFO          = 40                ; Pattern 40: Mystery UFO (16x16)
 AC_PAT_PMISSILE     = 44                ; Pattern 44: Player Missile
 AC_PAT_IMISSILE_BASE = 48               ; Patterns 48..80: 9 Invader Missile frames (48 + idx * 4)
+AC_PAT_EXP_UFO_BASE = 84                ; Patterns 84..96: 4 UFO Explosion frames (84 + f * 4)
+AC_PAT_EXP_TANK_BASE = 100              ; Patterns 100..112: 4 Tank Explosion frames (100 + f * 4)
 
 ; Layer 1 Tile Index Base for the 24 Dynamic Bunker Shield Tiles (4 bunkers x 3 cols x 2 rows):
 AC_TILE_SHIELD_BASE = 128               ; Tiles 128..151 at VRAM $9000..$92FF
