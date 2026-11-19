@@ -64,3 +64,21 @@ Across all VCSS timbre patches, filter drive (`+22`) SHALL use 7-bit `DUF4.3+8 (
 #### Scenario: Player laser timbre sweeps filter drive into moderate wavefolding without pegging 16X cap
 - **WHEN** Timbre 2 (`SFX_MISSILE_SHOT`) is loaded with `EG2` routed to `MOD_DST_DRIVE`
 - **THEN** base filter drive (`+22`) is `66` (`1.375X`) and Slot 2 modulation depth (`+27`) is `+14` so peak `EG2` modulation reaches `~4.0X` drive rather than saturating at the `16.0X` ceiling
+
+### Requirement: Player missile timbre preserves pre-migration audible decay and noise balance
+Timbre 2 (`SFX_MISSILE_SHOT`, `$C0C0`) SHALL configure its `UF4.2` `EG1` and `EG2` decay and release rates and `EG2` noise routing so the player missile launch sound maintains an audible ~150–250 ms noisy filter-sweep body rather than collapsing into a ~50 ms double-attenuated transient.
+
+#### Scenario: Player missile envelopes use logarithmic half-life matched to original blast
+- **WHEN** Timbre 2 (`SFX_MISSILE_SHOT`) is loaded into VCSS Timbre RAM (`$C0C0..$C0DF`)
+- **THEN** `OSC1_DECAY` (`+2`) and `OSC1_RELEASE` (`+4`) are configured in `14..16` (and `OSC2_DECAY` (`+10`) / `OSC2_RELEASE` (`+12`) in `15..17`) with auto-release enabled (`$80`) and sustain `0`, placing the `-6 dB` half-life in the ~150–250 ms range while remaining valid 6-bit `UF4.2` rates
+
+#### Scenario: Player missile noise is not double-choked ahead of oscillator body
+- **WHEN** Timbre 2 (`SFX_MISSILE_SHOT`) triggers on Voice 5
+- **THEN** `T_EG2_DEST_MASK` (`+23`) is `0` so the LFSR noise component decays with the `EG1` VCA at the same rate as the oscillators instead of dropping at double dB/sec while `EG2` continues sweeping filter cutoff (`+125`), drive (`+14`), and resonance (`+95`)
+
+### Requirement: Complete VCSS global control register initialization
+On VC83 audio initialization, the audio driver SHALL initialize every writable VCSS global control register (`$C000–$C00D`), including disabling oscillator phase interrupts (`VCSS_INT_ENABLE = 0`), acknowledging all latched phase interrupt flags (`VCSS_INT_STATUS = $0F` W1C), and zeroing all four software modulation control registers (`VCSS_MOD_CTRL1..4 = 0`), in addition to setting master stereo volumes, LFO 1/2 registers, all 8 voices (`$C040–$C07F`), and all 4 timbres (`$C080–$C0FF`).
+
+#### Scenario: Pre-dirtied VCSS global IRQ and software CV registers are cleared on sound init
+- **WHEN** VCSS global registers (`$C000–$C00D`) contain non-zero values (including enabled phase interrupts, pending interrupt status bits, and non-zero `VCSS_MOD_CTRL1..4`) before startup and audio initialization runs
+- **THEN** `VCSS_INT_ENABLE` (`$C002`) is `0`, `VCSS_INT_STATUS` (`$C003`) is written with `$0F` to clear all pending phase interrupt bits, `VCSS_MOD_CTRL1..4` (`$C004–$C007`) are all `0`, LFO 1/2 are configured to their deterministic startup values, all 8 voices are silenced and configured, and all 4 timbres are loaded

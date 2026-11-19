@@ -319,6 +319,14 @@ _player_missile_fire:
 _missiles_update:
         jmp     missiles_update
 
+.export _graphics_init
+_graphics_init:
+        jmp     graphics_init
+
+.export _graphics_hide_gameplay
+_graphics_hide_gameplay:
+        jmp     graphics_hide_gameplay
+
 .export _update_player_sprite
 _update_player_sprite:
         jmp     update_player_sprite

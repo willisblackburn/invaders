@@ -67,12 +67,33 @@ graphics_init:
         inx
         bne     @pal_loop
 
-        ; 4. VCGA Global Setup ($D080-$D089)
+        ; 4. Clear All VCGA Control & Sprite Registers ($D000-$D08A, $D100-$D1FF)
+        ; Ensures zero leaked state (L_ATTR_OFFSET, L_MODE, S_COLOR_SHIFT, raster IRQs,
+        ; unused layers/sprites, and melded child slots) from any previously run program.
+        ldx     #0
+@zero_vcga_ctrl:
+        stz     VCGA_BASE, x
+        inx
+        cpx     #$8B                ; $D000..$D08A (Layers 0..3 + Globals)
+        bne     @zero_vcga_ctrl
+
+        ldx     #0
+@zero_vcga_sprites:
+        stz     VCGA_SPRITE_BASE, x ; $D100..$D1FF (All 32 sprites x 8 bytes)
+        inx
+        bne     @zero_vcga_sprites
+
+        ; VCGA Global Setup ($D080-$D08A)
         stz     VCGA_BG_PALETTE     ; Palette 0
         stz     VCGA_BG_COLOR       ; Color 0 (Black border)
         stz     VCGA_SPRITE_LAYER   ; Sprite group depths under Layer 0
         lda     #$7B                ; Melded Groups 0 (Tank), 1 (UFO), and 3..6 (Explosions)
         sta     VCGA_SPRITE_MELD
+        stz     VCGA_IRQ_CTRL       ; Disable scanline raster IRQ
+        lda     #$01                ; Acknowledge / clear any latched raster IRQ (W1C)
+        sta     VCGA_IRQ_STATUS
+        stz     VCGA_IRQ_LINE       ; IRQ scanline = 0
+        stz     VCGA_IRQ_LINE+1
 
         ; 5. Configure Layer 0: Tilemap HUD (40x25, 4bpp, Bank $A2, 2X stretch)
         lda     #<ACTIVE_X
@@ -108,6 +129,8 @@ graphics_init:
         stz     VCGA_L0_BASE + L_COLOR_SHIFT
         stz     VCGA_L0_BASE + L_HSCROLL
         stz     VCGA_L0_BASE + L_VSCROLL
+        stz     VCGA_L0_BASE + L_ATTR_OFFSET
+        stz     VCGA_L0_BASE + L_ATTR_OFFSET + 1
 
         ; Clear full Layer 0 VRAM tilemap (4096 bytes at $80:0000) with Space ($20)
         set_dst_ptr L0_VRAM_OFFSET, $80
@@ -204,6 +227,8 @@ graphics_init:
         stz     VCGA_L1_BASE + L_COLOR_SHIFT
         stz     VCGA_L1_BASE + L_HSCROLL
         stz     VCGA_L1_BASE + L_VSCROLL
+        stz     VCGA_L1_BASE + L_ATTR_OFFSET
+        stz     VCGA_L1_BASE + L_ATTR_OFFSET + 1
 
         ; Populate Initial 4 Bunker Shapes in Layer 1 VRAM
         jsr     shields_init
@@ -242,6 +267,8 @@ graphics_init:
         stz     VCGA_L2_BASE + L_COLOR_SHIFT
         stz     VCGA_L2_BASE + L_HSCROLL
         stz     VCGA_L2_BASE + L_VSCROLL
+        stz     VCGA_L2_BASE + L_ATTR_OFFSET
+        stz     VCGA_L2_BASE + L_ATTR_OFFSET + 1
 
         ; Clear Layer 2 Playfield (24,320 bytes to 0)
         jsr     graphics_clear_layer2
@@ -281,6 +308,8 @@ graphics_init:
         sta     VCGA_L3_BASE + L_COLOR_SHIFT
         stz     VCGA_L3_BASE + L_HSCROLL
         stz     VCGA_L3_BASE + L_VSCROLL
+        stz     VCGA_L3_BASE + L_ATTR_OFFSET
+        stz     VCGA_L3_BASE + L_ATTR_OFFSET + 1
 
         ; Clear and procedurally generate Layer 3 Starfield
         jsr     generate_procedural_starfield
@@ -333,13 +362,14 @@ graphics_init:
         lda     #TILE_UFO_BR
         sta     VCGA_SPRITE_BASE + (7 * SPRITE_STRIDE) + S_TILE
 
-        ; Initialize Missiles (Sprites 8..11)
+        ; Initialize Missiles (Sprites 8..11) — S_X, S_Y, S_COLOR_SHIFT already zeroed
         lda     #TILE_PLAYER_MISSILE
         sta     VCGA_SPRITE_BASE + (SPRITE_PLAYER_MISSILE * SPRITE_STRIDE) + S_TILE
         lda     #(ATTR_TRANSPARENT | (4 << 4) | (3 << 2) | ATTR_BPP_4)
         sta     VCGA_SPRITE_BASE + (SPRITE_PLAYER_MISSILE * SPRITE_STRIDE) + S_ATTR
         lda     #STRETCH_2X
         sta     VCGA_SPRITE_BASE + (SPRITE_PLAYER_MISSILE * SPRITE_STRIDE) + S_FLAGS
+        stz     VCGA_SPRITE_BASE + (SPRITE_PLAYER_MISSILE * SPRITE_STRIDE) + S_COLOR_SHIFT
 
         lda     #TILE_INV_MISSILE_BASE
         sta     VCGA_SPRITE_BASE + (SPRITE_INV_MISSILE0 * SPRITE_STRIDE) + S_TILE
@@ -347,6 +377,7 @@ graphics_init:
         sta     VCGA_SPRITE_BASE + (SPRITE_INV_MISSILE0 * SPRITE_STRIDE) + S_ATTR
         lda     #STRETCH_2X
         sta     VCGA_SPRITE_BASE + (SPRITE_INV_MISSILE0 * SPRITE_STRIDE) + S_FLAGS
+        stz     VCGA_SPRITE_BASE + (SPRITE_INV_MISSILE0 * SPRITE_STRIDE) + S_COLOR_SHIFT
 
         lda     #(TILE_INV_MISSILE_BASE + 3)
         sta     VCGA_SPRITE_BASE + (SPRITE_INV_MISSILE1 * SPRITE_STRIDE) + S_TILE
@@ -354,6 +385,7 @@ graphics_init:
         sta     VCGA_SPRITE_BASE + (SPRITE_INV_MISSILE1 * SPRITE_STRIDE) + S_ATTR
         lda     #STRETCH_2X
         sta     VCGA_SPRITE_BASE + (SPRITE_INV_MISSILE1 * SPRITE_STRIDE) + S_FLAGS
+        stz     VCGA_SPRITE_BASE + (SPRITE_INV_MISSILE1 * SPRITE_STRIDE) + S_COLOR_SHIFT
 
         lda     #(TILE_INV_MISSILE_BASE + 6)
         sta     VCGA_SPRITE_BASE + (SPRITE_INV_MISSILE2 * SPRITE_STRIDE) + S_TILE
@@ -361,8 +393,10 @@ graphics_init:
         sta     VCGA_SPRITE_BASE + (SPRITE_INV_MISSILE2 * SPRITE_STRIDE) + S_ATTR
         lda     #STRETCH_2X
         sta     VCGA_SPRITE_BASE + (SPRITE_INV_MISSILE2 * SPRITE_STRIDE) + S_FLAGS
+        stz     VCGA_SPRITE_BASE + (SPRITE_INV_MISSILE2 * SPRITE_STRIDE) + S_COLOR_SHIFT
 
-        ; Initialize Melded Explosion Groups 3..6 (Sprites 12..27) and disable 28..31
+        ; Initialize Melded Explosion Groups 3..6 (Sprites 12..27)
+        ; Remaining unused Sprites 28..31 were already zeroed and disabled above
         ldx     #0
 @init_exp_groups:
         ldy     exp_sprite_table, x
@@ -375,20 +409,6 @@ graphics_init:
         inx
         cpx     #4
         bne     @init_exp_groups
-
-        ; Disable remaining sprites 28..31
-        ldx     #28
-@disable_sprites:
-        txa
-        asl
-        asl
-        asl
-        tay
-        lda     #0
-        sta     VCGA_SPRITE_BASE + S_FLAGS, y
-        inx
-        cpx     #32
-        bne     @disable_sprites
 
         ; 10. Initialize 55 Invaders Coordinates and Blit Initial Formation to Layer 2
         jsr     graphics_init_invaders

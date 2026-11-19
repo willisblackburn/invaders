@@ -75,6 +75,7 @@ L_STRETCH           = 14        ; 8-bit stretch (bits 1:0 width, bits 3:2 height
 L_COLOR_SHIFT       = 15        ; 8-bit color shift
 L_HSCROLL           = 16        ; 8-bit horizontal pixel scroll (0-63)
 L_VSCROLL           = 17        ; 8-bit vertical sub-tile scroll (0-7)
+L_ATTR_OFFSET       = 18        ; 16-bit VRAM attribute offset (bits 2:0 ignored)
 
 ; Layer Modes
 LAYER_MODE_OFF      = 0

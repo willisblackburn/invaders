@@ -23,6 +23,7 @@ TESTS = invaders_engine_test \
         shields_test \
         scoring_test \
         sound_test \
+        vcga_init_test \
         highscore_test \
         m4_adversarial_test \
         m4_stress_test \

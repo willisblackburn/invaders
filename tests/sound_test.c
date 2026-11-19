@@ -40,9 +40,9 @@ static const unsigned char expected_timbres[128] = {
     0, 0, 0, 0xC0, 78, 120, 66, 0,
     0x74, 30, 0, 0, 0, 0, 0, 0,
     /* Timbre 2: SFX_MISSILE_SHOT ($C0C0) */
-    0x23, 63, 22, 0x80, 22, 58, 0, 0,
-    0x30, 63, 23, 0x80, 23, 48, 0, 25,
-    63, 54, 0, 0xC5, 32, 110, 66, 0x10,
+    0x23, 63, 15, 0x80, 15, 58, 0, 0,
+    0x30, 63, 16, 0x80, 16, 48, 0, 25,
+    63, 54, 0, 0xC5, 32, 110, 66, 0x00,
     0x74, 125, 0x94, 14, 0xD8, 100, 0x84, 95,
     /* Timbre 3: SFX_EXPLOSION ($C0E0) */
     0x20, 60, 32, 0x80 | 55, 14, 0, 0, 0,
@@ -59,15 +59,35 @@ static const unsigned char expected_ufo_timbre[32] = {
 };
 
 static void test_sound_init(void) {
-    volatile const unsigned char *vcss = (volatile const unsigned char *)0xC000;
+    volatile unsigned char *vcss = (volatile unsigned char *)0xC000;
     int i;
     PRINT_TEST_NAME();
 
-    setup_sound();
+    reset_mock_environment();
+    /* Poison all 256 VCSS register bytes ($C000..$C0FF) before sound_init */
+    for (i = 0; i < 256; ++i) {
+        vcss[i] = 0xAA;
+    }
+
+    sound_init();
 
     /* Master stereo volume should be set to 63 (1.0X unity in DUF4.3+8 (+1)) */
-    TEST_ASSERT_EQ(vcss[0x00], 63); /* VCSS_MASTER_LEFT */
-    TEST_ASSERT_EQ(vcss[0x01], 63); /* VCSS_MASTER_RIGHT */
+    TEST_ASSERT_EQ(vcss[0x00], 63);   /* VCSS_MASTER_LEFT */
+    TEST_ASSERT_EQ(vcss[0x01], 63);   /* VCSS_MASTER_RIGHT */
+    /* Phase IRQs disabled, status W1C-cleared ($0F), Mod Controls 1..4 zeroed */
+    TEST_ASSERT_EQ(vcss[0x02], 0);    /* VCSS_INT_ENABLE */
+    TEST_ASSERT_EQ(vcss[0x03], 0x0F); /* VCSS_INT_STATUS (W1C bits 3:0) */
+    TEST_ASSERT_EQ(vcss[0x04], 0);    /* VCSS_MOD_CTRL1 */
+    TEST_ASSERT_EQ(vcss[0x05], 0);    /* VCSS_MOD_CTRL2 */
+    TEST_ASSERT_EQ(vcss[0x06], 0);    /* VCSS_MOD_CTRL3 */
+    TEST_ASSERT_EQ(vcss[0x07], 0);    /* VCSS_MOD_CTRL4 */
+    /* Global LFO 1 configured (Triangle, $0831); LFO 2 reset to 0 */
+    TEST_ASSERT_EQ(vcss[0x08], 1);    /* VCSS_LFO1_WAVE (WAVE_TRIANGLE) */
+    TEST_ASSERT_EQ(vcss[0x09], 0x31); /* VCSS_LFO1_RATE_LO */
+    TEST_ASSERT_EQ(vcss[0x0A], 0x08); /* VCSS_LFO1_RATE_HI */
+    TEST_ASSERT_EQ(vcss[0x0B], 0);    /* VCSS_LFO2_WAVE */
+    TEST_ASSERT_EQ(vcss[0x0C], 0);    /* VCSS_LFO2_RATE_LO */
+    TEST_ASSERT_EQ(vcss[0x0D], 0);    /* VCSS_LFO2_RATE_HI */
 
     /* All 8 voices have velocity = 0 and expected logarithmic stereo mix levels */
     for (i = 0; i < 8; ++i) {
@@ -77,7 +97,7 @@ static void test_sound_init(void) {
     }
 
     /* All 4 resident timbres ($C080..$C0FF) match UF4.2 / DUF4.3+8 (+1) presets */
-    TEST_ASSERT_MEM_EQ(vcss + 0x80, expected_timbres, 128);
+    TEST_ASSERT_MEM_EQ((const void *)(vcss + 0x80), expected_timbres, 128);
 }
 
 static void test_march_tempo_formula(void) {

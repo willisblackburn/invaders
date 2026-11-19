@@ -33,6 +33,16 @@ sound_init:
         sta     VCSS_MASTER_LEFT
         sta     VCSS_MASTER_RIGHT
 
+        ; Disable oscillator phase interrupts, clear latched IRQ flags (W1C),
+        ; and zero software modulation controls ($C002-$C007)
+        stz     VCSS_INT_ENABLE
+        lda     #$0F                    ; Clear Voice 0/1 phase-crossing IRQ bits 3:0 (W1C)
+        sta     VCSS_INT_STATUS
+        stz     VCSS_MOD_CTRL1
+        stz     VCSS_MOD_CTRL2
+        stz     VCSS_MOD_CTRL3
+        stz     VCSS_MOD_CTRL4
+
         ; 2. Configure Global LFO 1 for Mystery UFO Warble (Triangle, ~6.0 Hz)
         lda     #WAVE_TRIANGLE
         sta     VCSS_LFO1_WAVE
@@ -727,17 +737,17 @@ timbre_march_data:
 ; -----------------------------------------------------------------------------
         .byte   (WAVE_SAW << 4) | 3         ; +0:  OSC1_CTRL (Saw, Shape 3)
         .byte   63                          ; +1:  OSC1_ATTACK (UF4.2)
-        .byte   22                          ; +2:  OSC1_DECAY (UF4.2)
+        .byte   15                          ; +2:  OSC1_DECAY (UF4.2, ~195ms/-6dB)
         .byte   T_SUSTAIN_AUTO_REL | 0      ; +3:  OSC1_SUSTAIN (Auto-release on, sustain 0)
-        .byte   22                          ; +4:  OSC1_RELEASE (UF4.2)
+        .byte   15                          ; +4:  OSC1_RELEASE (UF4.2, ~195ms/-6dB)
         .byte   58                          ; +5:  OSC1_LEVEL (0.688X)
         .byte   0                           ; +6:  OSC2_DETUNE_LO
         .byte   0                           ; +7:  OSC2_DETUNE_HI
         .byte   (WAVE_SQUARE << 4) | 0      ; +8:  OSC2_CTRL (Square, Shape 0)
         .byte   63                          ; +9:  OSC2_ATTACK (UF4.2)
-        .byte   23                          ; +10: OSC2_DECAY (UF4.2)
+        .byte   16                          ; +10: OSC2_DECAY (UF4.2, ~171ms/-6dB)
         .byte   T_SUSTAIN_AUTO_REL | 0      ; +11: OSC2_SUSTAIN (Auto-release on, sustain 0)
-        .byte   23                          ; +12: OSC2_RELEASE (UF4.2)
+        .byte   16                          ; +12: OSC2_RELEASE (UF4.2, ~171ms/-6dB)
         .byte   48                          ; +13: OSC2_LEVEL (0.281X)
         .byte   0                           ; +14: FM_DEPTH
         .byte   25                          ; +15: FEEDBACK_DEPTH
@@ -748,7 +758,7 @@ timbre_march_data:
         .byte   32                          ; +20: FILTER_CUTOFF
         .byte   110                         ; +21: FILTER_RES
         .byte   66                          ; +22: FILTER_DRIVE (1.375X base)
-        .byte   EG2_DST_NOISE               ; +23: EG2_DEST_MASK (EG2 -> Noise Level)
+        .byte   0                           ; +23: EG2_DEST_MASK (noise follows EG1 VCA)
         .byte   (MOD_DST_CUTOFF << 4) | MOD_SRC_EG2, 125   ; +24..25: EG2 -> Cutoff (+125)
         .byte   (MOD_DST_DRIVE << 4) | MOD_SRC_EG2, 14     ; +26..27: EG2 -> Drive (+14 -> ~4.0X peak)
         .byte   (MOD_DST_DETUNE1 << 4) | MOD_SRC_NOISE, 100 ; +28..29: Noise -> Osc1 Detune (+100)

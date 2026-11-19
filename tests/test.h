@@ -312,6 +312,8 @@ void player_move_right(void);
 void player_kill(void);
 
 /* Graphics and Sprites */
+void graphics_init(void);
+void graphics_hide_gameplay(void);
 void update_player_sprite(void);
 void update_ufo_sprite(void);
 void update_missile_sprites(void);
