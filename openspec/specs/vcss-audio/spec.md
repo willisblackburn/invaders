@@ -14,15 +14,15 @@ On VC83 audio initialization, the audio driver SHALL configure the VCSS global m
 - **THEN** VCSS Master Left (`$C000`) and Master Right (`$C001`) are both set to `63` (`1.0X` unity) and all 8 voice velocity registers are `0`
 
 ### Requirement: Logarithmic voice mixer balance and dynamic fade
-The VC83 audio driver SHALL configure all 8 voice left and right mix registers within the valid `DUF4.3+8 (+1)` mixer range (`0..71`), keeping Voices 0–3 background theme music attenuated below Voices 4–7 gameplay sound effects, setting Voice 7 explosion output to unity (`63`), and fading Voice 6 monotonically downward during the UFO crash spiral.
+The VC83 audio driver SHALL configure all 8 voice left and right mix registers within the valid `DUF4.3+8 (+1)` mixer range (`0..71`), keeping Voices 0–3 background theme music attenuated below Voices 4–7 gameplay sound effects, setting Voice 7 explosion output to `71` (`2.0X`, `+6 dB` to offset the `-12 dB` filter-bypass headroom shift), and fading Voice 6 monotonically downward during the UFO crash spiral.
 
 #### Scenario: Background music voices mix quieter than foreground march and SFX
 - **WHEN** the VC83 audio subsystem initializes voice routing and stereo levels
-- **THEN** Voices 0–3 left and right mix levels remain at or below `51` (`<= 0.375X`) while Voices 4–7 foreground gameplay channels use mix levels between `53` (`0.4375X`) and `63` (`1.0X`)
+- **THEN** Voices 0–3 left and right mix levels remain at or below `51` (`<= 0.375X`) while Voices 4–7 foreground gameplay channels use mix levels between `52` (`0.406X`) and `71` (`2.0X`)
 
-#### Scenario: Explosion voice mix uses exact unity gain
+#### Scenario: Explosion voice mix uses +6 dB headroom boost
 - **WHEN** the VC83 audio subsystem initializes or triggers an invader, player tank, or UFO blast on Voice 7
-- **THEN** Voice 7 left and right mix registers are set to `63` (`1.0X` unity) without clamping at the `2.0X` mixer ceiling
+- **THEN** Voice 7 left and right mix registers are set to `71` (`2.0X`, `+6 dB` mixer ceiling) to compensate for filter-bypass `-12 dB` summing headroom
 
 #### Scenario: UFO crash spiral fades voice mix level downward without exceeding initial gain
 - **WHEN** the Mystery UFO explosion crash spiral steps across its 44 active frames on Voice 6
@@ -35,9 +35,9 @@ Across all resident and swapped VCSS timbre patches, oscillator output levels (`
 - **WHEN** Timbre 1 holds the invader march patch
 - **THEN** Oscillator 1 and Oscillator 2 output levels (`+5`, `+13`) are configured in `55..63` (`0.5X..1.0X`) with auto-release enabled (`$80`) on both sustain registers (`+3`, `+11`)
 
-#### Scenario: Explosion timbre preserves non-zero sustain, noise, and ring modulation levels
+#### Scenario: Explosion timbre preserves full sustain, noise, and ring modulation levels
 - **WHEN** Timbre 3 holds the explosion patch
-- **THEN** Oscillator 1 sustain (`+3`) enables auto-release with `0.5X` sustain (`$80 | 55`), Oscillator 2 sustain (`+11`) is `55` (`0.5X`), noise level (`+16`) is `49` (`0.3125X`), and ring modulator level (`+17`) is `55` (`0.5X`)
+- **THEN** Oscillator 1 sustain (`+3`) enables auto-release with `1.0X` sustain (`$80 | 63`), Oscillator 2 sustain (`+11`) is `63` (`1.0X`), noise level (`+16`) is `57` (`0.625X`), and ring modulator level (`+17`) is `63` (`1.0X`)
 
 #### Scenario: UFO warble timbre sustains at full scale and restores march timbre on stop
 - **WHEN** the Mystery UFO sound starts and later stops
@@ -61,20 +61,16 @@ Across all VCSS timbre patches, filter drive (`+22`) SHALL use 7-bit `DUF4.3+8 (
 - **WHEN** Timbre 0 (`MUSIC_ATMOSPHERE`) is loaded
 - **THEN** its filter drive register (`+22`) is set to `63` (`1.0X` unity)
 
-#### Scenario: Player laser timbre sweeps filter drive into moderate wavefolding without pegging 16X cap
-- **WHEN** Timbre 2 (`SFX_MISSILE_SHOT`) is loaded with `EG2` routed to `MOD_DST_DRIVE`
-- **THEN** base filter drive (`+22`) is `66` (`1.375X`) and Slot 2 modulation depth (`+27`) is `+14` so peak `EG2` modulation reaches `~4.0X` drive rather than saturating at the `16.0X` ceiling
-
-### Requirement: Player missile timbre preserves pre-migration audible decay and noise balance
-Timbre 2 (`SFX_MISSILE_SHOT`, `$C0C0`) SHALL configure its `UF4.2` `EG1` and `EG2` decay and release rates and `EG2` noise routing so the player missile launch sound maintains an audible ~150–250 ms noisy filter-sweep body rather than collapsing into a ~50 ms double-attenuated transient.
-
-#### Scenario: Player missile envelopes use logarithmic half-life matched to original blast
+#### Scenario: Player laser timbre uses pure filtered noise with EG2 cutoff sweep and 16X drive
 - **WHEN** Timbre 2 (`SFX_MISSILE_SHOT`) is loaded into VCSS Timbre RAM (`$C0C0..$C0DF`)
-- **THEN** `OSC1_DECAY` (`+2`) and `OSC1_RELEASE` (`+4`) are configured in `14..16` (and `OSC2_DECAY` (`+10`) / `OSC2_RELEASE` (`+12`) in `15..17`) with auto-release enabled (`$80`) and sustain `0`, placing the `-6 dB` half-life in the ~150–250 ms range while remaining valid 6-bit `UF4.2` rates
+- **THEN** filter mode (`+19`) is 2-stage LPF (`$C0`), base cutoff (`+20`) is `70`, resonance (`+21`) is `130`, filter drive (`+22`) is `95` (`16.0X` max), and Slot 1 routes `EG2` to `MOD_DST_CUTOFF` with depth `+56` (with Slots 2–4 unused)
 
-#### Scenario: Player missile noise is not double-choked ahead of oscillator body
-- **WHEN** Timbre 2 (`SFX_MISSILE_SHOT`) triggers on Voice 5
-- **THEN** `T_EG2_DEST_MASK` (`+23`) is `0` so the LFSR noise component decays with the `EG1` VCA at the same rate as the oscillators instead of dropping at double dB/sec while `EG2` continues sweeping filter cutoff (`+125`), drive (`+14`), and resonance (`+95`)
+### Requirement: Player missile timbre uses filtered white noise with auto-release envelopes
+Timbre 2 (`SFX_MISSILE_SHOT`, `$C0C0`) SHALL generate the player missile launch sound from pure 48 kHz LFSR white noise (`NOISE_LEVEL = 63`, `OSC1_LEVEL = 0`, `OSC2_LEVEL = 0`) shaped by `AUTO-REL` full-sustain `UF4.2` envelopes (`EG1` release `15`, `EG2` release `26`) through a 2-stage resonant low-pass filter (`CUTOFF = 70`, `RES = 130`, `DRIVE = 95`) with a single `EG2 -> Cutoff` (`+56`) modulation route.
+
+#### Scenario: Player missile timbre mutes oscillators and drives unity white noise
+- **WHEN** Timbre 2 (`SFX_MISSILE_SHOT`) is loaded into VCSS Timbre RAM (`$C0C0..$C0DF`)
+- **THEN** `OSC1_LEVEL` (`+5`), `OSC2_LEVEL` (`+13`), and `RING_LEVEL` (`+17`) are `0`, `NOISE_LEVEL` (`+16`) is `63` (`1.0X`), `OSC1_SUSTAIN` (`+3`) and `OSC2_SUSTAIN` (`+11`) are `$80 | 63`, `OSC1_RELEASE` (`+4`) is `15`, `OSC2_RELEASE` (`+12`) is `26`, and `T_EG2_DEST_MASK` (`+23`) is `0`
 
 ### Requirement: Complete VCSS global control register initialization
 On VC83 audio initialization, the audio driver SHALL initialize every writable VCSS global control register (`$C000–$C00D`), including disabling oscillator phase interrupts (`VCSS_INT_ENABLE = 0`), acknowledging all latched phase interrupt flags (`VCSS_INT_STATUS = $0F` W1C), and zeroing all four software modulation control registers (`VCSS_MOD_CTRL1..4 = 0`), in addition to setting master stereo volumes, LFO 1/2 registers, all 8 voices (`$C040–$C07F`), and all 4 timbres (`$C080–$C0FF`).

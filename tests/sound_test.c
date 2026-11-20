@@ -25,8 +25,8 @@ static void setup_sound(void) {
     sfx_ufo_state = 0;
 }
 
-static const unsigned char expected_voice_left[8]  = {50, 51, 48, 49, 55, 55, 53, 63};
-static const unsigned char expected_voice_right[8] = {50, 48, 51, 49, 55, 55, 53, 63};
+static const unsigned char expected_voice_left[8]  = {50, 51, 48, 49, 60, 52, 53, 71};
+static const unsigned char expected_voice_right[8] = {50, 48, 51, 49, 60, 52, 53, 71};
 
 static const unsigned char expected_timbres[128] = {
     /* Timbre 0: MUSIC_ATMOSPHERE ($C080) */
@@ -40,14 +40,14 @@ static const unsigned char expected_timbres[128] = {
     0, 0, 0, 0xC0, 78, 120, 66, 0,
     0x74, 30, 0, 0, 0, 0, 0, 0,
     /* Timbre 2: SFX_MISSILE_SHOT ($C0C0) */
-    0x23, 63, 15, 0x80, 15, 58, 0, 0,
-    0x30, 63, 16, 0x80, 16, 48, 0, 25,
-    63, 54, 0, 0xC5, 32, 110, 66, 0x00,
-    0x74, 125, 0x94, 14, 0xD8, 100, 0x84, 95,
+    0x00, 63, 32, 0x80 | 63, 15, 0, 0, 0,
+    0x00, 63, 63, 0x80 | 63, 26, 0, 0, 0,
+    63, 0, 0, 0xC0, 70, 130, 95, 0x00,
+    0x74, 56, 0, 0, 0, 0, 0, 0,
     /* Timbre 3: SFX_EXPLOSION ($C0E0) */
-    0x20, 60, 32, 0x80 | 55, 14, 0, 0, 0,
-    0, 63, 32, 55, 32, 0, 0, 0,
-    49, 55, 0x1C, 0, 0, 0, 0, 0,
+    0x20, 60, 32, 0x80 | 63, 14, 0, 0, 0,
+    0, 63, 32, 63, 32, 0, 0, 0,
+    57, 63, 0x1C, 0, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 0
 };
 
@@ -163,10 +163,10 @@ static void test_laser_sfx_trigger(void) {
 
     sfx_play_laser();
 
-    /* Laser timer and logarithmic stereo level (55 = 0.50X) should be armed */
+    /* Laser timer and logarithmic stereo level (52 = 0.406X) should be armed */
     TEST_ASSERT_GT(sfx_laser_timer, 0);
-    TEST_ASSERT_EQ(voice5[4], 55);
-    TEST_ASSERT_EQ(voice5[5], 55);
+    TEST_ASSERT_EQ(voice5[4], 52);
+    TEST_ASSERT_EQ(voice5[5], 52);
 }
 
 static void test_ufo_warble_start_stop(void) {
@@ -217,7 +217,7 @@ static void test_ufo_explosion_sfx_spiral(void) {
     TEST_ASSERT_EQ(sfx_explosion_timer, 45);
     TEST_ASSERT_EQ(timbre1[0], 16);  /* UFO warble patch active during spiral */
 
-    /* Voice 6 starts at 1350 (level 53); Voice 7 blasts pitch 90 at unity level 63 */
+    /* Voice 6 starts at 1350 (level 53); Voice 7 blasts pitch 90 at +6 dB level 71 */
     prev_pitch = (unsigned int)voice6[0] | ((unsigned int)voice6[1] << 8);
     TEST_ASSERT_EQ(prev_pitch, 1350);
     TEST_ASSERT_EQ(voice6[3], 110);
@@ -226,8 +226,8 @@ static void test_ufo_explosion_sfx_spiral(void) {
     TEST_ASSERT_EQ(voice7[0], 90);
     TEST_ASSERT_EQ(voice7[1], 0);
     TEST_ASSERT_EQ(voice7[3], 127);
-    TEST_ASSERT_EQ(voice7[4], 63);
-    TEST_ASSERT_EQ(voice7[5], 63);
+    TEST_ASSERT_EQ(voice7[4], 71);
+    TEST_ASSERT_EQ(voice7[5], 71);
 
     /* Standard invader hit must not override active UFO explosion blast */
     sfx_play_invader_explosion();
@@ -342,21 +342,21 @@ static void test_invader_explosion_sfx(void) {
     /* Verify Timbre 3 (SFX_EXPLOSION) UF4.2 rates and DUF4.3+8 (+1) levels */
     TEST_ASSERT_MEM_EQ(timbre3, expected_timbres + (3 * 32), 32);
 
-    /* Trigger invader explosion and verify Voice 7 plays C4 (1429 = 0x0595) at unity L/R 63 */
+    /* Trigger invader explosion and verify Voice 7 plays C4 (1429 = 0x0595) at +6 dB L/R 71 */
     sfx_play_invader_explosion();
     TEST_ASSERT_EQ(voice7[0], 0x95); /* V_PITCH_LO (<1429) */
     TEST_ASSERT_EQ(voice7[1], 0x05); /* V_PITCH_HI (>1429) */
     TEST_ASSERT_EQ(voice7[3], 127);  /* V_VELOCITY */
-    TEST_ASSERT_EQ(voice7[4], 63);   /* V_LEFT_LVL (1.0X unity) */
-    TEST_ASSERT_EQ(voice7[5], 63);   /* V_RIGHT_LVL (1.0X unity) */
+    TEST_ASSERT_EQ(voice7[4], 71);   /* V_LEFT_LVL (2.0X +6 dB) */
+    TEST_ASSERT_EQ(voice7[5], 71);   /* V_RIGHT_LVL (2.0X +6 dB) */
 
-    /* Trigger tank explosion and verify Voice 7 plays pitch 40 at unity L/R 63 */
+    /* Trigger tank explosion and verify Voice 7 plays pitch 40 at +6 dB L/R 71 */
     sfx_play_tank_explosion();
     TEST_ASSERT_EQ(voice7[0], 40);
     TEST_ASSERT_EQ(voice7[1], 0);
     TEST_ASSERT_EQ(voice7[3], 127);
-    TEST_ASSERT_EQ(voice7[4], 63);
-    TEST_ASSERT_EQ(voice7[5], 63);
+    TEST_ASSERT_EQ(voice7[4], 71);
+    TEST_ASSERT_EQ(voice7[5], 71);
 }
 
 int main(void) {

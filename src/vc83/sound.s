@@ -115,7 +115,7 @@ sound_init:
         ; Voice 4: Invader March (Timbre 1, Balanced Bass)
         lda     #TIMBRE_MARCH
         sta     VCSS_VOICE_BASE + (4 * VOICE_STRIDE) + V_STYLE
-        lda     #55
+        lda     #60
         sta     VCSS_VOICE_BASE + (4 * VOICE_STRIDE) + V_LEFT_LVL
         sta     VCSS_VOICE_BASE + (4 * VOICE_STRIDE) + V_RIGHT_LVL
 
@@ -126,7 +126,7 @@ sound_init:
         sta     VCSS_VOICE_BASE + (5 * VOICE_STRIDE) + V_PITCH_LO
         lda     #>200
         sta     VCSS_VOICE_BASE + (5 * VOICE_STRIDE) + V_PITCH_HI
-        lda     #55
+        lda     #52
         sta     VCSS_VOICE_BASE + (5 * VOICE_STRIDE) + V_LEFT_LVL
         sta     VCSS_VOICE_BASE + (5 * VOICE_STRIDE) + V_RIGHT_LVL
 
@@ -141,14 +141,14 @@ sound_init:
         sta     VCSS_VOICE_BASE + (6 * VOICE_STRIDE) + V_LEFT_LVL
         sta     VCSS_VOICE_BASE + (6 * VOICE_STRIDE) + V_RIGHT_LVL
 
-        ; Voice 7: Explosions (Timbre 3)
+        ; Voice 7: Explosions (Timbre 3, +6 dB mixer boost to offset -12 dB bypass headroom)
         lda     #TIMBRE_EXPLOSION
         sta     VCSS_VOICE_BASE + (7 * VOICE_STRIDE) + V_STYLE
         lda     #<NOTE_C4
         sta     VCSS_VOICE_BASE + (7 * VOICE_STRIDE) + V_PITCH_LO
         lda     #>NOTE_C4
         sta     VCSS_VOICE_BASE + (7 * VOICE_STRIDE) + V_PITCH_HI
-        lda     #VCSS_LEVEL_UNITY
+        lda     #VCSS_MIXER_MAX
         sta     VCSS_VOICE_BASE + (7 * VOICE_STRIDE) + V_LEFT_LVL
         sta     VCSS_VOICE_BASE + (7 * VOICE_STRIDE) + V_RIGHT_LVL
 
@@ -405,8 +405,7 @@ sfx_play_march:
 ; ------------------------------------------------------------------------------
 ; Public Entry: sfx_play_laser
 ; Fires player missile launch sound effect on Voice 5 (Timbre 2).
-; Single hardware auto-releasing note with Stage-2 Peak filter, noise, ring mod,
-; and EG2 sweeping cutoff, drive, and resonance.
+; Pure white noise through overdriven 2-stage resonant LPF with EG2 -> Cutoff sweep.
 ; ------------------------------------------------------------------------------
 sfx_play_laser:
         lda     #BANK_VCSS
@@ -416,7 +415,7 @@ sfx_play_laser:
         sta     VCSS_VOICE_BASE + (5 * VOICE_STRIDE) + V_PITCH_LO
         lda     #>200
         sta     VCSS_VOICE_BASE + (5 * VOICE_STRIDE) + V_PITCH_HI
-        lda     #55
+        lda     #52
         sta     VCSS_VOICE_BASE + (5 * VOICE_STRIDE) + V_LEFT_LVL
         sta     VCSS_VOICE_BASE + (5 * VOICE_STRIDE) + V_RIGHT_LVL
 
@@ -532,7 +531,7 @@ sfx_play_ufo_explosion:
         lda     #<90
         sta     VCSS_VOICE_BASE + (7 * VOICE_STRIDE) + V_PITCH_LO
         stz     VCSS_VOICE_BASE + (7 * VOICE_STRIDE) + V_PITCH_HI
-        lda     #VCSS_LEVEL_UNITY
+        lda     #VCSS_MIXER_MAX
         sta     VCSS_VOICE_BASE + (7 * VOICE_STRIDE) + V_LEFT_LVL
         sta     VCSS_VOICE_BASE + (7 * VOICE_STRIDE) + V_RIGHT_LVL
         lda     #127
@@ -563,7 +562,7 @@ sfx_play_invader_explosion:
         sta     VCSS_VOICE_BASE + (7 * VOICE_STRIDE) + V_PITCH_LO
         lda     #>NOTE_C4
         sta     VCSS_VOICE_BASE + (7 * VOICE_STRIDE) + V_PITCH_HI
-        lda     #VCSS_LEVEL_UNITY
+        lda     #VCSS_MIXER_MAX
         sta     VCSS_VOICE_BASE + (7 * VOICE_STRIDE) + V_LEFT_LVL
         sta     VCSS_VOICE_BASE + (7 * VOICE_STRIDE) + V_RIGHT_LVL
 
@@ -588,7 +587,7 @@ sfx_play_tank_explosion:
         lda     #<40
         sta     VCSS_VOICE_BASE + (7 * VOICE_STRIDE) + V_PITCH_LO
         stz     VCSS_VOICE_BASE + (7 * VOICE_STRIDE) + V_PITCH_HI
-        lda     #VCSS_LEVEL_UNITY
+        lda     #VCSS_MIXER_MAX
         sta     VCSS_VOICE_BASE + (7 * VOICE_STRIDE) + V_LEFT_LVL
         sta     VCSS_VOICE_BASE + (7 * VOICE_STRIDE) + V_RIGHT_LVL
 
@@ -733,46 +732,46 @@ timbre_march_data:
 
 ; -----------------------------------------------------------------------------
 ; Timbre 2: SFX_MISSILE_SHOT ($C0C0)
-; Overdriven Stage-2 Peak filter sweep + noise + ring mod + EG2 cutoff/drive/res
+; Pure white noise through overdriven 2-stage resonant LPF with EG2 -> Cutoff sweep
 ; -----------------------------------------------------------------------------
-        .byte   (WAVE_SAW << 4) | 3         ; +0:  OSC1_CTRL (Saw, Shape 3)
+        .byte   (WAVE_SINE << 4) | 0        ; +0:  OSC1_CTRL (Sine, Shape 0)
         .byte   63                          ; +1:  OSC1_ATTACK (UF4.2)
-        .byte   15                          ; +2:  OSC1_DECAY (UF4.2, ~195ms/-6dB)
-        .byte   T_SUSTAIN_AUTO_REL | 0      ; +3:  OSC1_SUSTAIN (Auto-release on, sustain 0)
-        .byte   15                          ; +4:  OSC1_RELEASE (UF4.2, ~195ms/-6dB)
-        .byte   58                          ; +5:  OSC1_LEVEL (0.688X)
+        .byte   32                          ; +2:  OSC1_DECAY (UF4.2)
+        .byte   T_SUSTAIN_AUTO_REL | VCSS_LEVEL_UNITY ; +3:  OSC1_SUSTAIN (Auto-release on, 1.0X)
+        .byte   15                          ; +4:  OSC1_RELEASE (UF4.2)
+        .byte   0                           ; +5:  OSC1_LEVEL (muted)
         .byte   0                           ; +6:  OSC2_DETUNE_LO
         .byte   0                           ; +7:  OSC2_DETUNE_HI
-        .byte   (WAVE_SQUARE << 4) | 0      ; +8:  OSC2_CTRL (Square, Shape 0)
+        .byte   (WAVE_SINE << 4) | 0        ; +8:  OSC2_CTRL (Sine, Shape 0)
         .byte   63                          ; +9:  OSC2_ATTACK (UF4.2)
-        .byte   16                          ; +10: OSC2_DECAY (UF4.2, ~171ms/-6dB)
-        .byte   T_SUSTAIN_AUTO_REL | 0      ; +11: OSC2_SUSTAIN (Auto-release on, sustain 0)
-        .byte   16                          ; +12: OSC2_RELEASE (UF4.2, ~171ms/-6dB)
-        .byte   48                          ; +13: OSC2_LEVEL (0.281X)
+        .byte   63                          ; +10: OSC2_DECAY (UF4.2)
+        .byte   T_SUSTAIN_AUTO_REL | VCSS_LEVEL_UNITY ; +11: OSC2_SUSTAIN (Auto-release on, 1.0X)
+        .byte   26                          ; +12: OSC2_RELEASE (UF4.2)
+        .byte   0                           ; +13: OSC2_LEVEL (muted)
         .byte   0                           ; +14: FM_DEPTH
-        .byte   25                          ; +15: FEEDBACK_DEPTH
+        .byte   0                           ; +15: FEEDBACK_DEPTH
         .byte   VCSS_LEVEL_UNITY            ; +16: NOISE_LEVEL (63 = 1.0X)
-        .byte   54                          ; +17: RING_LEVEL (0.469X)
+        .byte   0                           ; +17: RING_LEVEL
         .byte   0                           ; +18: OPTIONS
-        .byte   FILTER_ENABLE | FILTER_STAGE2 | FILTER_PEAK ; +19: FILTER_MODE ($C5)
-        .byte   32                          ; +20: FILTER_CUTOFF
-        .byte   110                         ; +21: FILTER_RES
-        .byte   66                          ; +22: FILTER_DRIVE (1.375X base)
-        .byte   0                           ; +23: EG2_DEST_MASK (noise follows EG1 VCA)
-        .byte   (MOD_DST_CUTOFF << 4) | MOD_SRC_EG2, 125   ; +24..25: EG2 -> Cutoff (+125)
-        .byte   (MOD_DST_DRIVE << 4) | MOD_SRC_EG2, 14     ; +26..27: EG2 -> Drive (+14 -> ~4.0X peak)
-        .byte   (MOD_DST_DETUNE1 << 4) | MOD_SRC_NOISE, 100 ; +28..29: Noise -> Osc1 Detune (+100)
-        .byte   (MOD_DST_RES << 4) | MOD_SRC_EG2, 95       ; +30..31: EG2 -> Resonance (+95)
+        .byte   FILTER_ENABLE | FILTER_STAGE2 | FILTER_LPF ; +19: FILTER_MODE ($C0)
+        .byte   70                          ; +20: FILTER_CUTOFF (~0.6 kHz)
+        .byte   130                         ; +21: FILTER_RES
+        .byte   VCSS_DRIVE_MAX              ; +22: FILTER_DRIVE (95 = 16.0X)
+        .byte   0                           ; +23: EG2_DEST_MASK
+        .byte   (MOD_DST_CUTOFF << 4) | MOD_SRC_EG2, 56 ; +24..25: EG2 -> Cutoff (+56)
+        .byte   0, 0                        ; +26..27: MOD_ROUTE2, MOD_DEPTH2
+        .byte   0, 0                        ; +28..29: MOD_ROUTE3, MOD_DEPTH3
+        .byte   0, 0                        ; +30..31: MOD_ROUTE4, MOD_DEPTH4
 
 ; -----------------------------------------------------------------------------
 ; Timbre 3: SFX_EXPLOSION ($C0E0)
-; Osc 1 saw (ADSR 60,32,55,14 + auto-release), Osc 2 octave +1 (ADSR 63,32,55,32),
-; Noise level 49 driven from Osc 2, Ring level 55; all other settings 0.
+; Osc 1 saw (ADSR 60,32,63,14 + auto-release), Osc 2 octave +1 (ADSR 63,32,63,32),
+; Noise level 57 driven from Osc 2, Ring level 63; all other settings 0.
 ; -----------------------------------------------------------------------------
         .byte   (WAVE_SAW << 4) | 0         ; +0:  OSC1_CTRL (Saw, shape 0)
         .byte   60                          ; +1:  OSC1_ATTACK (UF4.2)
         .byte   32                          ; +2:  OSC1_DECAY (UF4.2)
-        .byte   T_SUSTAIN_AUTO_REL | 55     ; +3:  OSC1_SUSTAIN (Auto-release on, 0.50X)
+        .byte   T_SUSTAIN_AUTO_REL | VCSS_LEVEL_UNITY ; +3:  OSC1_SUSTAIN (Auto-release on, 1.0X)
         .byte   14                          ; +4:  OSC1_RELEASE (UF4.2)
         .byte   0                           ; +5:  OSC1_LEVEL
         .byte   0                           ; +6:  OSC2_DETUNE_LO
@@ -780,13 +779,13 @@ timbre_march_data:
         .byte   0                           ; +8:  OSC2_CTRL
         .byte   63                          ; +9:  OSC2_ATTACK (UF4.2)
         .byte   32                          ; +10: OSC2_DECAY (UF4.2)
-        .byte   55                          ; +11: OSC2_SUSTAIN (0.50X)
+        .byte   VCSS_LEVEL_UNITY            ; +11: OSC2_SUSTAIN (1.0X)
         .byte   32                          ; +12: OSC2_RELEASE (UF4.2)
         .byte   0                           ; +13: OSC2_LEVEL
         .byte   0                           ; +14: FM_DEPTH
         .byte   0                           ; +15: FEEDBACK_DEPTH
-        .byte   49                          ; +16: NOISE_LEVEL (0.3125X)
-        .byte   55                          ; +17: RING_LEVEL (0.50X)
+        .byte   57                          ; +16: NOISE_LEVEL (0.625X)
+        .byte   VCSS_LEVEL_UNITY            ; +17: RING_LEVEL (1.0X)
         .byte   (1 << 4) | $08 | $04        ; +18: OPTIONS (Osc 2 octave +1, ring<-noise, noise<-Osc 2)
         .byte   0, 0, 0, 0, 0               ; +19..23: FILTER_MODE..EG2_DEST_MASK
         .byte   0, 0, 0, 0, 0, 0, 0, 0      ; +24..31: MOD_ROUTE1..MOD_DEPTH4

@@ -333,7 +333,7 @@ static void test_vcss_register_bounds(void) {
 
         TEST_ASSERT_LE(style & 0x03, 3);
         TEST_ASSERT(v < 4 ? (left_lvl <= 51 && right_lvl <= 51)
-                          : (left_lvl >= 53 && left_lvl <= 71 && right_lvl >= 53 && right_lvl <= 71));
+                          : (left_lvl >= 52 && left_lvl <= 71 && right_lvl >= 52 && right_lvl <= 71));
     }
 
     /* Check all 4 resident timbres ($C080..$C0FF) */
