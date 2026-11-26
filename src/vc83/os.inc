@@ -85,3 +85,16 @@ KEY_BACKSPACE       = 54        ; Reg $D08C, Bit 6 ($40)
 KEY_ENTER           = 64        ; Reg $D08E, Bit 0 ($01)
 KEY_RSHIFT          = 68        ; Reg $D08E, Bit 4 ($10)
 KEY_UP              = 69        ; Reg $D08E, Bit 5 ($20)
+
+; --- Direct Hardware Joystick GPIO Registers ---
+; Mapped into Window D ($D000-$DFFF) when BANK_SELECT_D = $E0
+; Physical bases: Joystick 1 = $E0A00, Joystick 2 = $E0B00 (GPIO_DATA_IN at +$11)
+JOY1_GPIO_IN        = $DA11     ; Joystick 1 GPIO_DATA_IN ($E0A11), active-low
+JOY2_GPIO_IN        = $DB11     ; Joystick 2 GPIO_DATA_IN ($E0B11), active-low
+
+; Standard Atari Joystick Pin Bitmasks (active-low: 0 = pressed, 1 = released)
+JOY_BIT_UP          = $01       ; Bit 0: Up
+JOY_BIT_DOWN        = $02       ; Bit 1: Down
+JOY_BIT_LEFT        = $04       ; Bit 2: Left
+JOY_BIT_RIGHT       = $08       ; Bit 3: Right
+JOY_BIT_FIRE        = $10       ; Bit 4: Fire

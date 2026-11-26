@@ -83,9 +83,15 @@
 .export _key_debounce           = key_debounce
 .export _current_level          = current_level
 .export _level_intro_timer      = level_intro_timer
+.export _num_players            = num_players
+.export _active_player          = active_player
+.export _hiscore_player_idx     = hiscore_player_idx
+.export _turn_banner_mode       = turn_banner_mode
 
 ; BSS Buffer Exports
 .export _hiscore_table          = hiscore_table
+.export _p1_score               = p1_score
+.export _p2_score               = p2_score
 .export _invader_alive_grid     = invader_alive_grid
 .export _invader_pos_x          = invader_pos_x
 .export _invader_pos_x_hi       = invader_pos_x_hi
@@ -395,6 +401,28 @@ _level_banner_show:
 _level_banner_clear:
         jmp     level_banner_clear
 
+.export _hud_update_score
+_hud_update_score:
+        jmp     hud_update_score
+
+.export _initials_screen_init
+_initials_screen_init:
+        jmp     initials_screen_init
+
+.export _initials_screen_update
+_initials_screen_update:
+        jmp     initials_screen_update
+
+.export _game_hiscore_continue
+_game_hiscore_continue:
+        jmp     game_hiscore_continue
+
+.export _hal_read_input
+_hal_read_input:
+        jsr     hal_read_input
+        ldx     #0
+        rts
+
 ; ------------------------------------------------------------------------------
 ; Mock Hardware Environment & OS Stub Helpers
 ; ------------------------------------------------------------------------------
@@ -464,4 +492,16 @@ _reset_mock_environment:
         inx
         cpx     #16
         bne     @kbd_clear
+
+        ; Idle active-low Atari joystick GPIO registers high ($FF = released)
+        lda     #$FF
+        sta     JOY1_GPIO_IN
+        sta     JOY2_GPIO_IN
+
+        ; Default to 1-player mode, Player 1 active
+        lda     #1
+        sta     num_players
+        stz     active_player
+        stz     hiscore_player_idx
+        stz     turn_banner_mode
         rts

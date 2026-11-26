@@ -83,6 +83,37 @@ hal_read_input:
         ora     #INPUT_ENTER
         tay
 :
+        ; Active-Player Atari Joystick GPIO ($E0A11 = Joy 1, $E0B11 = Joy 2, active-low)
+        lda     active_player
+        bne     @read_joy2
+        lda     JOY1_GPIO_IN
+        bra     @decode_joy
+@read_joy2:
+        lda     JOY2_GPIO_IN
+@decode_joy:
+        eor     #$FF                    ; Active-low -> Active-high
+        tax
+
+        and     #JOY_BIT_LEFT
+        beq     :+
+        tya
+        ora     #INPUT_LEFT
+        tay
+:
+        txa
+        and     #JOY_BIT_RIGHT
+        beq     :+
+        tya
+        ora     #INPUT_RIGHT
+        tay
+:
+        txa
+        and     #JOY_BIT_FIRE
+        beq     :+
+        tya
+        ora     #INPUT_FIRE
+        tay
+:
         ; Restore Window D to VCGA Registers ($B0000)
         lda     #BANK_VCGA
         sta     BANK_SELECT_D

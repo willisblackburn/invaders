@@ -74,6 +74,7 @@ sound_init:
         stz     VCSS_VOICE_BASE + V_VELOCITY, x
         stz     VCSS_VOICE_BASE + V_LEFT_LVL, x
         stz     VCSS_VOICE_BASE + V_RIGHT_LVL, x
+        stz     VCSS_VOICE_BASE + V_MOD, x
         txa
         clc
         adc     #VOICE_STRIDE
@@ -82,40 +83,18 @@ sound_init:
         bne     @init_voice_loop
 
         ; 5. Configure Dedicated Voice Parameters & Panning
-        ; Voice 0: Music Bass (Timbre 0, Center-low)
+        ; Voices 0-3: Music (Timbre 0, initialized to Title-screen mix levels)
         lda     #TIMBRE_MUSIC
         sta     VCSS_VOICE_BASE + (0 * VOICE_STRIDE) + V_STYLE
-        lda     #50
-        sta     VCSS_VOICE_BASE + (0 * VOICE_STRIDE) + V_LEFT_LVL
-        sta     VCSS_VOICE_BASE + (0 * VOICE_STRIDE) + V_RIGHT_LVL
-
-        ; Voice 1: Music Arpeggio (Timbre 0, Pan Left)
-        lda     #TIMBRE_MUSIC
         sta     VCSS_VOICE_BASE + (1 * VOICE_STRIDE) + V_STYLE
-        lda     #51
-        sta     VCSS_VOICE_BASE + (1 * VOICE_STRIDE) + V_LEFT_LVL
-        lda     #48
-        sta     VCSS_VOICE_BASE + (1 * VOICE_STRIDE) + V_RIGHT_LVL
-
-        ; Voice 2: Music Atmosphere Pad (Timbre 0, Pan Right)
-        lda     #TIMBRE_MUSIC
         sta     VCSS_VOICE_BASE + (2 * VOICE_STRIDE) + V_STYLE
-        lda     #48
-        sta     VCSS_VOICE_BASE + (2 * VOICE_STRIDE) + V_LEFT_LVL
-        lda     #51
-        sta     VCSS_VOICE_BASE + (2 * VOICE_STRIDE) + V_RIGHT_LVL
-
-        ; Voice 3: Music Accent / Counterpoint (Timbre 0, Center)
-        lda     #TIMBRE_MUSIC
         sta     VCSS_VOICE_BASE + (3 * VOICE_STRIDE) + V_STYLE
-        lda     #49
-        sta     VCSS_VOICE_BASE + (3 * VOICE_STRIDE) + V_LEFT_LVL
-        sta     VCSS_VOICE_BASE + (3 * VOICE_STRIDE) + V_RIGHT_LVL
+        jsr     sound_set_title_music_mix
 
         ; Voice 4: Invader March (Timbre 1, Balanced Bass)
         lda     #TIMBRE_MARCH
         sta     VCSS_VOICE_BASE + (4 * VOICE_STRIDE) + V_STYLE
-        lda     #60
+        lda     #65
         sta     VCSS_VOICE_BASE + (4 * VOICE_STRIDE) + V_LEFT_LVL
         sta     VCSS_VOICE_BASE + (4 * VOICE_STRIDE) + V_RIGHT_LVL
 
@@ -137,7 +116,7 @@ sound_init:
         sta     VCSS_VOICE_BASE + (6 * VOICE_STRIDE) + V_PITCH_LO
         lda     #>1350
         sta     VCSS_VOICE_BASE + (6 * VOICE_STRIDE) + V_PITCH_HI
-        lda     #53
+        lda     #57
         sta     VCSS_VOICE_BASE + (6 * VOICE_STRIDE) + V_LEFT_LVL
         sta     VCSS_VOICE_BASE + (6 * VOICE_STRIDE) + V_RIGHT_LVL
 
@@ -184,6 +163,15 @@ sound_tick:
         ; Ensure Window C is mapped to VCSS
         lda     #BANK_VCSS
         sta     BANK_SELECT_C
+
+        ; Keep music mix synced to game_state (louder on Title, softer elsewhere)
+        lda     game_state
+        bne     @duck_music_mix
+        jsr     sound_set_title_music_mix
+        jmp     @music_mix_done
+@duck_music_mix:
+        jsr     sound_set_gameplay_music_mix
+@music_mix_done:
 
         ; --- Subsystem 1: Laser SFX Timer ---
         lda     sfx_laser_timer
@@ -233,9 +221,11 @@ sound_tick:
         inx
 :       sta     VCSS_VOICE_BASE + (6 * VOICE_STRIDE) + V_PITCH_LO
         stx     VCSS_VOICE_BASE + (6 * VOICE_STRIDE) + V_PITCH_HI
+        lda     #(V_VEL_LEGATO | 110)   ; Commit staged pitch without restarting envelopes
+        sta     VCSS_VOICE_BASE + (6 * VOICE_STRIDE) + V_VELOCITY
         lda     sfx_ufo_timer
         clc
-        adc     #9                      ; Fade level 53..10 (-0.75 dB/frame)
+        adc     #13                     ; Fade level 57..14 (-0.75 dB/frame)
         sta     VCSS_VOICE_BASE + (6 * VOICE_STRIDE) + V_LEFT_LVL
         sta     VCSS_VOICE_BASE + (6 * VOICE_STRIDE) + V_RIGHT_LVL
 
@@ -372,6 +362,41 @@ sound_tick:
         rts
 
 ; ------------------------------------------------------------------------------
+; Internal Helpers: sound_set_title_music_mix / sound_set_gameplay_music_mix
+; Sets Voices 0-3 stereo mix levels (louder on Title, softer everywhere else).
+; Caller must have BANK_VCSS mapped into Window C.
+; ------------------------------------------------------------------------------
+sound_set_title_music_mix:
+        lda     #55
+        sta     VCSS_VOICE_BASE + (0 * VOICE_STRIDE) + V_LEFT_LVL
+        sta     VCSS_VOICE_BASE + (0 * VOICE_STRIDE) + V_RIGHT_LVL
+        lda     #56
+        sta     VCSS_VOICE_BASE + (1 * VOICE_STRIDE) + V_LEFT_LVL
+        sta     VCSS_VOICE_BASE + (2 * VOICE_STRIDE) + V_RIGHT_LVL
+        lda     #53
+        sta     VCSS_VOICE_BASE + (1 * VOICE_STRIDE) + V_RIGHT_LVL
+        sta     VCSS_VOICE_BASE + (2 * VOICE_STRIDE) + V_LEFT_LVL
+        lda     #54
+        sta     VCSS_VOICE_BASE + (3 * VOICE_STRIDE) + V_LEFT_LVL
+        sta     VCSS_VOICE_BASE + (3 * VOICE_STRIDE) + V_RIGHT_LVL
+        rts
+
+sound_set_gameplay_music_mix:
+        lda     #44
+        sta     VCSS_VOICE_BASE + (0 * VOICE_STRIDE) + V_LEFT_LVL
+        sta     VCSS_VOICE_BASE + (0 * VOICE_STRIDE) + V_RIGHT_LVL
+        lda     #45
+        sta     VCSS_VOICE_BASE + (1 * VOICE_STRIDE) + V_LEFT_LVL
+        sta     VCSS_VOICE_BASE + (2 * VOICE_STRIDE) + V_RIGHT_LVL
+        lda     #42
+        sta     VCSS_VOICE_BASE + (1 * VOICE_STRIDE) + V_RIGHT_LVL
+        sta     VCSS_VOICE_BASE + (2 * VOICE_STRIDE) + V_LEFT_LVL
+        lda     #43
+        sta     VCSS_VOICE_BASE + (3 * VOICE_STRIDE) + V_LEFT_LVL
+        sta     VCSS_VOICE_BASE + (3 * VOICE_STRIDE) + V_RIGHT_LVL
+        rts
+
+; ------------------------------------------------------------------------------
 ; Public Entry: sfx_play_march
 ; Plays the next note of the 4-note descending bass invader march on Voice 4.
 ; Tones: 212 (Eb1), 200 (D1), 189 (Db1), 178 (C1).
@@ -456,7 +481,7 @@ sfx_start_ufo:
         sta     VCSS_VOICE_BASE + (6 * VOICE_STRIDE) + V_PITCH_LO
         lda     #>1350
         sta     VCSS_VOICE_BASE + (6 * VOICE_STRIDE) + V_PITCH_HI
-        lda     #53
+        lda     #57
         sta     VCSS_VOICE_BASE + (6 * VOICE_STRIDE) + V_LEFT_LVL
         sta     VCSS_VOICE_BASE + (6 * VOICE_STRIDE) + V_RIGHT_LVL
 
@@ -518,7 +543,7 @@ sfx_play_ufo_explosion:
         sta     VCSS_VOICE_BASE + (6 * VOICE_STRIDE) + V_PITCH_LO
         lda     #>1350
         sta     VCSS_VOICE_BASE + (6 * VOICE_STRIDE) + V_PITCH_HI
-        lda     #53
+        lda     #57
         sta     VCSS_VOICE_BASE + (6 * VOICE_STRIDE) + V_LEFT_LVL
         sta     VCSS_VOICE_BASE + (6 * VOICE_STRIDE) + V_RIGHT_LVL
         lda     #110
@@ -562,7 +587,7 @@ sfx_play_invader_explosion:
         sta     VCSS_VOICE_BASE + (7 * VOICE_STRIDE) + V_PITCH_LO
         lda     #>NOTE_C4
         sta     VCSS_VOICE_BASE + (7 * VOICE_STRIDE) + V_PITCH_HI
-        lda     #VCSS_MIXER_MAX
+        lda     #55                     ; Attenuated Voice 7 mix (0.50X) for invader hits
         sta     VCSS_VOICE_BASE + (7 * VOICE_STRIDE) + V_LEFT_LVL
         sta     VCSS_VOICE_BASE + (7 * VOICE_STRIDE) + V_RIGHT_LVL
 
@@ -724,7 +749,7 @@ timbre_march_data:
         .byte   120                         ; +21: FILTER_RES
         .byte   66                          ; +22: FILTER_DRIVE (1.375X)
         .byte   0                           ; +23: EG2_DEST_MASK
-        .byte   (MOD_DST_CUTOFF << 4) | MOD_SRC_EG2, 30 ; +24..25: EG2 -> Cutoff (+30)
+        .byte   (MOD_DST_CUTOFF << 4) | MOD_SRC_EG2, 43 ; +24..25: EG2 -> Cutoff (+43, Q2.15 quad)
         .byte   0, 0                        ; +26..27: MOD_ROUTE2, MOD_DEPTH2
         .byte   0, 0                        ; +28..29: MOD_ROUTE3, MOD_DEPTH3
         .byte   0, 0                        ; +30..31: MOD_ROUTE4, MOD_DEPTH4
@@ -758,7 +783,7 @@ timbre_march_data:
         .byte   130                         ; +21: FILTER_RES
         .byte   VCSS_DRIVE_MAX              ; +22: FILTER_DRIVE (95 = 16.0X)
         .byte   0                           ; +23: EG2_DEST_MASK
-        .byte   (MOD_DST_CUTOFF << 4) | MOD_SRC_EG2, 56 ; +24..25: EG2 -> Cutoff (+56)
+        .byte   (MOD_DST_CUTOFF << 4) | MOD_SRC_EG2, 59 ; +24..25: EG2 -> Cutoff (+59, Q2.15 quad)
         .byte   0, 0                        ; +26..27: MOD_ROUTE2, MOD_DEPTH2
         .byte   0, 0                        ; +28..29: MOD_ROUTE3, MOD_DEPTH3
         .byte   0, 0                        ; +30..31: MOD_ROUTE4, MOD_DEPTH4
@@ -766,7 +791,7 @@ timbre_march_data:
 ; -----------------------------------------------------------------------------
 ; Timbre 3: SFX_EXPLOSION ($C0E0)
 ; Osc 1 saw (ADSR 60,32,63,14 + auto-release), Osc 2 octave +1 (ADSR 63,32,63,32),
-; Noise level 57 driven from Osc 2, Ring level 63; all other settings 0.
+; Noise level 63 driven from Osc 2, Ring level 63, 1-stage wide LPF with drive 67.
 ; -----------------------------------------------------------------------------
         .byte   (WAVE_SAW << 4) | 0         ; +0:  OSC1_CTRL (Saw, shape 0)
         .byte   60                          ; +1:  OSC1_ATTACK (UF4.2)
@@ -784,10 +809,14 @@ timbre_march_data:
         .byte   0                           ; +13: OSC2_LEVEL
         .byte   0                           ; +14: FM_DEPTH
         .byte   0                           ; +15: FEEDBACK_DEPTH
-        .byte   57                          ; +16: NOISE_LEVEL (0.625X)
-        .byte   VCSS_LEVEL_UNITY            ; +17: RING_LEVEL (1.0X)
+        .byte   VCSS_LEVEL_UNITY            ; +16: NOISE_LEVEL (63 = 1.0X)
+        .byte   VCSS_LEVEL_UNITY            ; +17: RING_LEVEL (63 = 1.0X)
         .byte   (1 << 4) | $08 | $04        ; +18: OPTIONS (Osc 2 octave +1, ring<-noise, noise<-Osc 2)
-        .byte   0, 0, 0, 0, 0               ; +19..23: FILTER_MODE..EG2_DEST_MASK
+        .byte   FILTER_ENABLE | FILTER_STAGE1 | FILTER_LPF ; +19: FILTER_MODE ($80)
+        .byte   220                         ; +20: FILTER_CUTOFF (wide open)
+        .byte   0                           ; +21: FILTER_RES
+        .byte   67                          ; +22: FILTER_DRIVE (1.5X gentle drive)
+        .byte   0                           ; +23: EG2_DEST_MASK
         .byte   0, 0, 0, 0, 0, 0, 0, 0      ; +24..31: MOD_ROUTE1..MOD_DEPTH4
 .assert (* - timbre_preset_data) = (4 * TIMBRE_STRIDE), error, "timbre_preset_data must be 128 bytes"
 
@@ -820,10 +849,10 @@ timbre_ufo_data:
         .byte   135                         ; +21: FILTER_RES
         .byte   64                          ; +22: FILTER_DRIVE (1.125X)
         .byte   0                           ; +23: EG2_DEST_MASK
-        .byte   (MOD_DST_DETUNE1 << 4) | MOD_SRC_LFO1, 127 ; +24..25: LFO1 -> Osc1 Detune (+127)
-        .byte   (MOD_DST_DETUNE1 << 4) | MOD_SRC_LFO1, 127 ; +26..27: LFO1 -> Osc1 Detune (+127)
-        .byte   (MOD_DST_CUTOFF << 4) | MOD_SRC_LFO1, 65   ; +28..29: LFO1 -> Cutoff (+65)
-        .byte   0, 0                        ; +30..31: MOD_ROUTE4, MOD_DEPTH4
+        .byte   (MOD_DST_PITCH << 4) | MOD_SRC_LFO1, 72   ; +24..25: LFO1 -> Pitch (+72, ~+/-390 cents)
+        .byte   (MOD_DST_CUTOFF << 4) | MOD_SRC_LFO1, 64  ; +26..27: LFO1 -> Cutoff (+64, Q2.15 quad)
+        .byte   0, 0                                      ; +28..29: MOD_ROUTE3, MOD_DEPTH3
+        .byte   0, 0                                      ; +30..31: MOD_ROUTE4, MOD_DEPTH4
 .assert (* - timbre_ufo_data) = TIMBRE_STRIDE, error, "timbre_ufo_data must be 32 bytes"
 
 

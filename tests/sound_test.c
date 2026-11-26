@@ -25,8 +25,8 @@ static void setup_sound(void) {
     sfx_ufo_state = 0;
 }
 
-static const unsigned char expected_voice_left[8]  = {50, 51, 48, 49, 60, 52, 53, 71};
-static const unsigned char expected_voice_right[8] = {50, 48, 51, 49, 60, 52, 53, 71};
+static const unsigned char expected_voice_left[8]  = {55, 56, 53, 54, 65, 52, 57, 71};
+static const unsigned char expected_voice_right[8] = {55, 53, 56, 54, 65, 52, 57, 71};
 
 static const unsigned char expected_timbres[128] = {
     /* Timbre 0: MUSIC_ATMOSPHERE ($C080) */
@@ -38,16 +38,16 @@ static const unsigned char expected_timbres[128] = {
     0x20, 61, 25, 0x80, 25, 59, 80, 0,
     0x30, 61, 27, 0x80, 27, 57, 0, 0,
     0, 0, 0, 0xC0, 78, 120, 66, 0,
-    0x74, 30, 0, 0, 0, 0, 0, 0,
+    0x86, 43, 0, 0, 0, 0, 0, 0,
     /* Timbre 2: SFX_MISSILE_SHOT ($C0C0) */
     0x00, 63, 32, 0x80 | 63, 15, 0, 0, 0,
     0x00, 63, 63, 0x80 | 63, 26, 0, 0, 0,
     63, 0, 0, 0xC0, 70, 130, 95, 0x00,
-    0x74, 56, 0, 0, 0, 0, 0, 0,
+    0x86, 59, 0, 0, 0, 0, 0, 0,
     /* Timbre 3: SFX_EXPLOSION ($C0E0) */
     0x20, 60, 32, 0x80 | 63, 14, 0, 0, 0,
     0, 63, 32, 63, 32, 0, 0, 0,
-    57, 63, 0x1C, 0, 0, 0, 0, 0,
+    63, 63, 0x1C, 0x80, 220, 0, 67, 0,
     0, 0, 0, 0, 0, 0, 0, 0
 };
 
@@ -55,7 +55,7 @@ static const unsigned char expected_ufo_timbre[32] = {
     0x10, 60, 25, 63, 25, 61, 40, 0,
     0x00, 60, 25, 63, 25, 57, 0, 0,
     0, 0, 0, 0xC0, 115, 135, 64, 0,
-    0xD5, 127, 0xD5, 127, 0x75, 65, 0, 0
+    0xD7, 72, 0x87, 64, 0, 0, 0, 0
 };
 
 static void test_sound_init(void) {
@@ -89,11 +89,12 @@ static void test_sound_init(void) {
     TEST_ASSERT_EQ(vcss[0x0C], 0);    /* VCSS_LFO2_RATE_LO */
     TEST_ASSERT_EQ(vcss[0x0D], 0);    /* VCSS_LFO2_RATE_HI */
 
-    /* All 8 voices have velocity = 0 and expected logarithmic stereo mix levels */
+    /* All 8 voices have velocity = 0, V_MOD = 0, and expected logarithmic stereo mix levels */
     for (i = 0; i < 8; ++i) {
         TEST_ASSERT_EQ(vcss[0x40 + (i * 8) + 3], 0);
         TEST_ASSERT_EQ(vcss[0x40 + (i * 8) + 4], expected_voice_left[i]);
         TEST_ASSERT_EQ(vcss[0x40 + (i * 8) + 5], expected_voice_right[i]);
+        TEST_ASSERT_EQ(vcss[0x40 + (i * 8) + 7], 0);
     }
 
     /* All 4 resident timbres ($C080..$C0FF) match UF4.2 / DUF4.3+8 (+1) presets */
@@ -180,8 +181,8 @@ static void test_ufo_warble_start_stop(void) {
     sfx_start_ufo();
     TEST_ASSERT_EQ(sfx_ufo_state, 1);
     TEST_ASSERT_EQ(voice6[3], 110);  /* V_VELOCITY */
-    TEST_ASSERT_EQ(voice6[4], 53);   /* V_LEFT_LVL (0.4375X) */
-    TEST_ASSERT_EQ(voice6[5], 53);   /* V_RIGHT_LVL (0.4375X) */
+    TEST_ASSERT_EQ(voice6[4], 57);   /* V_LEFT_LVL (0.625X) */
+    TEST_ASSERT_EQ(voice6[5], 57);   /* V_RIGHT_LVL (0.625X) */
     TEST_ASSERT_MEM_EQ(timbre1, expected_ufo_timbre, 32);
 
     sfx_stop_ufo();
@@ -194,8 +195,8 @@ static void test_ufo_warble_start_stop(void) {
 
     /* Next UFO start restores stereo levels cleanly */
     sfx_start_ufo();
-    TEST_ASSERT_EQ(voice6[4], 53);
-    TEST_ASSERT_EQ(voice6[5], 53);
+    TEST_ASSERT_EQ(voice6[4], 57);
+    TEST_ASSERT_EQ(voice6[5], 57);
     sfx_stop_ufo();
 }
 
@@ -217,12 +218,12 @@ static void test_ufo_explosion_sfx_spiral(void) {
     TEST_ASSERT_EQ(sfx_explosion_timer, 45);
     TEST_ASSERT_EQ(timbre1[0], 16);  /* UFO warble patch active during spiral */
 
-    /* Voice 6 starts at 1350 (level 53); Voice 7 blasts pitch 90 at +6 dB level 71 */
+    /* Voice 6 starts at 1350 (level 57); Voice 7 blasts pitch 90 at +6 dB level 71 */
     prev_pitch = (unsigned int)voice6[0] | ((unsigned int)voice6[1] << 8);
     TEST_ASSERT_EQ(prev_pitch, 1350);
     TEST_ASSERT_EQ(voice6[3], 110);
-    TEST_ASSERT_EQ(voice6[4], 53);
-    TEST_ASSERT_EQ(voice6[5], 53);
+    TEST_ASSERT_EQ(voice6[4], 57);
+    TEST_ASSERT_EQ(voice6[5], 57);
     TEST_ASSERT_EQ(voice7[0], 90);
     TEST_ASSERT_EQ(voice7[1], 0);
     TEST_ASSERT_EQ(voice7[3], 127);
@@ -234,14 +235,15 @@ static void test_ufo_explosion_sfx_spiral(void) {
     TEST_ASSERT_EQ(sfx_explosion_timer, 45);
     TEST_ASSERT_EQ(voice7[0], 90);
 
-    /* Across 44 ticks, Voice 6 pitch spirals strictly downward and mix fades 53..10 */
+    /* Across 44 ticks, Voice 6 pitch spirals strictly downward with legato commit and mix fades 57..14 */
     for (step = 0; step < 44; ++step) {
         sound_tick();
         TEST_ASSERT_EQ(sfx_ufo_state, 2);
         cur_pitch = (unsigned int)voice6[0] | ((unsigned int)voice6[1] << 8);
         TEST_ASSERT_LT(cur_pitch, prev_pitch);
-        TEST_ASSERT_EQ(voice6[4], (unsigned char)(53 - step));
-        TEST_ASSERT_EQ(voice6[5], (unsigned char)(53 - step));
+        TEST_ASSERT_EQ(voice6[3], 0xEE); /* V_VEL_LEGATO | 110 */
+        TEST_ASSERT_EQ(voice6[4], (unsigned char)(57 - step));
+        TEST_ASSERT_EQ(voice6[5], (unsigned char)(57 - step));
         prev_pitch = cur_pitch;
     }
 
@@ -342,13 +344,13 @@ static void test_invader_explosion_sfx(void) {
     /* Verify Timbre 3 (SFX_EXPLOSION) UF4.2 rates and DUF4.3+8 (+1) levels */
     TEST_ASSERT_MEM_EQ(timbre3, expected_timbres + (3 * 32), 32);
 
-    /* Trigger invader explosion and verify Voice 7 plays C4 (1429 = 0x0595) at +6 dB L/R 71 */
+    /* Trigger invader explosion and verify Voice 7 plays C4 (1429 = 0x0595) at attenuated L/R 55 */
     sfx_play_invader_explosion();
     TEST_ASSERT_EQ(voice7[0], 0x95); /* V_PITCH_LO (<1429) */
     TEST_ASSERT_EQ(voice7[1], 0x05); /* V_PITCH_HI (>1429) */
     TEST_ASSERT_EQ(voice7[3], 127);  /* V_VELOCITY */
-    TEST_ASSERT_EQ(voice7[4], 71);   /* V_LEFT_LVL (2.0X +6 dB) */
-    TEST_ASSERT_EQ(voice7[5], 71);   /* V_RIGHT_LVL (2.0X +6 dB) */
+    TEST_ASSERT_EQ(voice7[4], 55);   /* V_LEFT_LVL (0.50X) */
+    TEST_ASSERT_EQ(voice7[5], 55);   /* V_RIGHT_LVL (0.50X) */
 
     /* Trigger tank explosion and verify Voice 7 plays pitch 40 at +6 dB L/R 71 */
     sfx_play_tank_explosion();
@@ -357,6 +359,47 @@ static void test_invader_explosion_sfx(void) {
     TEST_ASSERT_EQ(voice7[3], 127);
     TEST_ASSERT_EQ(voice7[4], 71);
     TEST_ASSERT_EQ(voice7[5], 71);
+}
+
+static void test_music_mix_by_game_state(void) {
+    volatile unsigned char *vcss = (volatile unsigned char *)0xC000;
+    static const unsigned char title_left[4]  = {55, 56, 53, 54};
+    static const unsigned char title_right[4] = {55, 53, 56, 54};
+    static const unsigned char duck_left[4]   = {44, 45, 42, 43};
+    static const unsigned char duck_right[4]  = {44, 42, 45, 43};
+    unsigned char state;
+    int v;
+    PRINT_TEST_NAME();
+
+    setup_sound();
+
+    /* Title state (0) sets louder music levels */
+    game_state = 0;
+    sound_tick();
+    for (v = 0; v < 4; ++v) {
+        TEST_ASSERT_EQ(vcss[0x40 + (v * 8) + 4], title_left[v]);
+        TEST_ASSERT_EQ(vcss[0x40 + (v * 8) + 5], title_right[v]);
+    }
+
+    /* Non-title states (1=Play, 2=Initials, 3=Game Over) duck music below Voice 4 march (65) */
+    for (state = 1; state <= 3; ++state) {
+        game_state = state;
+        sound_tick();
+        for (v = 0; v < 4; ++v) {
+            TEST_ASSERT_EQ(vcss[0x40 + (v * 8) + 4], duck_left[v]);
+            TEST_ASSERT_EQ(vcss[0x40 + (v * 8) + 5], duck_right[v]);
+        }
+        TEST_ASSERT_EQ(vcss[0x40 + (4 * 8) + 4], 65);
+        TEST_ASSERT_EQ(vcss[0x40 + (4 * 8) + 5], 65);
+    }
+
+    /* Returning to Title (0) restores louder Title mix */
+    game_state = 0;
+    sound_tick();
+    for (v = 0; v < 4; ++v) {
+        TEST_ASSERT_EQ(vcss[0x40 + (v * 8) + 4], title_left[v]);
+        TEST_ASSERT_EQ(vcss[0x40 + (v * 8) + 5], title_right[v]);
+    }
 }
 
 int main(void) {
@@ -372,6 +415,7 @@ int main(void) {
     test_march_suppressed_during_level_intro();
     test_sound_tick_timer_decrement();
     test_invader_explosion_sfx();
+    test_music_mix_by_game_state();
 
     fprintf(stderr, "=== Subsystem 6: Sound Tests Complete ===\n");
     return 0;

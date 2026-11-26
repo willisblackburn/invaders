@@ -324,7 +324,7 @@ static void test_vcss_register_bounds(void) {
     TEST_ASSERT_EQ(VCSS_REG[0x00], 63); /* Left */
     TEST_ASSERT_EQ(VCSS_REG[0x01], 63); /* Right */
 
-    /* Check all 8 voices are configured within 0..71 mixer bounds and foreground > background */
+    /* Check all 8 voices are configured within 0..71 mixer bounds (Title music 53..56, SFX 52..71) */
     for (v = 0; v < 8; ++v) {
         int base = 0x40 + v * 8;
         unsigned char style = VCSS_REG[base + 2];
@@ -332,9 +332,19 @@ static void test_vcss_register_bounds(void) {
         unsigned char right_lvl = VCSS_REG[base + 5];
 
         TEST_ASSERT_LE(style & 0x03, 3);
-        TEST_ASSERT(v < 4 ? (left_lvl <= 51 && right_lvl <= 51)
+        TEST_ASSERT(v < 4 ? (left_lvl >= 53 && left_lvl <= 56 && right_lvl >= 53 && right_lvl <= 56)
                           : (left_lvl >= 52 && left_lvl <= 71 && right_lvl >= 52 && right_lvl <= 71));
     }
+
+    /* During gameplay, music ducks below foreground march and SFX */
+    game_state = 1;
+    sound_tick();
+    for (v = 0; v < 4; ++v) {
+        int base = 0x40 + v * 8;
+        TEST_ASSERT(VCSS_REG[base + 4] <= 45 && VCSS_REG[base + 5] <= 45);
+    }
+    TEST_ASSERT_EQ(VCSS_REG[0x40 + (4 * 8) + 4], 65);
+    TEST_ASSERT_EQ(VCSS_REG[0x40 + (4 * 8) + 5], 65);
 
     /* Check all 4 resident timbres ($C080..$C0FF) */
     for (t = 0; t < 4; ++t) {

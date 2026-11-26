@@ -86,7 +86,6 @@ graphics_init:
         ; VCGA Global Setup ($D080-$D08A)
         stz     VCGA_BG_PALETTE     ; Palette 0
         stz     VCGA_BG_COLOR       ; Color 0 (Black border)
-        stz     VCGA_SPRITE_LAYER   ; Sprite group depths under Layer 0
         lda     #$7B                ; Melded Groups 0 (Tank), 1 (UFO), and 3..6 (Explosions)
         sta     VCGA_SPRITE_MELD
         stz     VCGA_IRQ_CTRL       ; Disable scanline raster IRQ

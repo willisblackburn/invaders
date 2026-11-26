@@ -488,3 +488,112 @@ shield_erode_low_invaders:
         jsr     hal_sync_shields
         rts
 
+bunker_col_offsets:
+        .byte   10, 28, 46, 64
+
+; ==============================================================================
+; shields_save_bunkers
+; Copy all 4 bunker regions (16 rows x 4 bunkers x 6 bytes = 384 bytes) from
+; SHIELD_BUF_BASE into p_saved_shield_bunkers.
+; ==============================================================================
+shields_save_bunkers:
+        jsr     hal_select_shields
+        lda     #<p_saved_shield_bunkers
+        sta     ptr2
+        lda     #>p_saved_shield_bunkers
+        sta     ptr2+1
+
+        stz     tmp_x                   ; Row counter (0..15)
+@save_row_loop:
+        lda     tmp_x
+        asl
+        tay
+        lda     bunker_row_addr_table, y
+        sta     ptr1
+        lda     bunker_row_addr_table+1, y
+        sta     ptr1+1
+
+        stz     tmp_y                   ; Bunker index (0..3)
+@save_bunker_loop:
+        ldx     tmp_y
+        lda     bunker_col_offsets, x
+        tay                             ; Y = starting byte offset in row
+        lda     #6
+        sta     loop_cnt                ; 6 bytes per bunker row
+@save_byte_loop:
+        lda     (ptr1), y
+        sta     (ptr2)
+        iny
+        inc     ptr2
+        bne     :+
+        inc     ptr2+1
+:       dec     loop_cnt
+        bne     @save_byte_loop
+
+        inc     tmp_y
+        lda     tmp_y
+        cmp     #4
+        bne     @save_bunker_loop
+
+        inc     tmp_x
+        lda     tmp_x
+        cmp     #16
+        bne     @save_row_loop
+        rts
+
+; ==============================================================================
+; shields_swap_bunkers
+; Swap all 4 bunker regions (384 bytes) between SHIELD_BUF_BASE and
+; p_saved_shield_bunkers, then sync to video hardware.
+; ==============================================================================
+shields_swap_bunkers:
+        jsr     hal_select_shields
+        lda     #<p_saved_shield_bunkers
+        sta     ptr2
+        lda     #>p_saved_shield_bunkers
+        sta     ptr2+1
+
+        stz     tmp_x                   ; Row counter (0..15)
+@swap_row_loop:
+        lda     tmp_x
+        asl
+        tay
+        lda     bunker_row_addr_table, y
+        sta     ptr1
+        lda     bunker_row_addr_table+1, y
+        sta     ptr1+1
+
+        stz     tmp_y                   ; Bunker index (0..3)
+@swap_bunker_loop:
+        ldx     tmp_y
+        lda     bunker_col_offsets, x
+        tay                             ; Y = starting byte offset in row
+        lda     #6
+        sta     loop_cnt                ; 6 bytes per bunker row
+@swap_byte_loop:
+        lda     (ptr1), y
+        sta     scratch_byte
+        lda     (ptr2)
+        sta     (ptr1), y
+        lda     scratch_byte
+        sta     (ptr2)
+        iny
+        inc     ptr2
+        bne     :+
+        inc     ptr2+1
+:       dec     loop_cnt
+        bne     @swap_byte_loop
+
+        inc     tmp_y
+        lda     tmp_y
+        cmp     #4
+        bne     @swap_bunker_loop
+
+        inc     tmp_x
+        lda     tmp_x
+        cmp     #16
+        bne     @swap_row_loop
+
+        jsr     hal_sync_shields
+        rts
+

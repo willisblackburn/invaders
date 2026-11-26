@@ -186,8 +186,14 @@ hal_read_input:
         lda     #$FF
         sta     GPIO_PORTB
         lda     GPIO_ORA                ; Port A (Joystick 2 active-low)
-        sta     ac_base_pa
-        and     GPIO_PORTB              ; Combine with Port B (Joystick 1 active-low)
+        sta     ac_base_pa              ; Save baseline for 8x8 keyboard matrix scan
+        lda     active_player
+        bne     @joy_p2
+        lda     GPIO_PORTB              ; Port B (Joystick 1 active-low)
+        bra     @joy_decode
+@joy_p2:
+        lda     ac_base_pa              ; Port A (Joystick 2 active-low)
+@joy_decode:
         eor     #$FF                    ; Active-low -> Active-high (%RLDUYXBA)
         tax                             ; X = active-high joystick bits
 

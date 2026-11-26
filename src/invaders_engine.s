@@ -3,7 +3,7 @@
 ; ==============================================================================
 
 .export invaders_init, invaders_step_one, invaders_check_low, invaders_kill
-.export graphics_init_invaders, invader_type_table
+.export graphics_init_invaders, invaders_redraw_all, invader_type_table
 
 ; 55-slot Invader Type Map (11 cols x 5 rows: Row 0=Squid, Rows 1-2=Crab, Rows 3-4=Octopus)
 invader_type_table:
@@ -353,4 +353,28 @@ invaders_kill:
         sta     sound_march_tempo
 
 @done:
+        rts
+
+; ==============================================================================
+; invaders_redraw_all - Clear Layer 2 and re-blit all living invaders
+; Used after swapping player state on 2-player turn transitions.
+; ==============================================================================
+invaders_redraw_all:
+.ifndef __TEST__
+        jsr     graphics_clear_layer2
+        ldx     #0
+@redraw_loop:
+        lda     invader_alive_grid, x
+        beq     @redraw_next
+        phx
+        txa                             ; A = invader index (0..54)
+        ldx     invader_anim_frame      ; X = current animation frame (0..1)
+        ldy     #0                      ; Y = draw (0)
+        jsr     blit_invader
+        plx
+@redraw_next:
+        inx
+        cpx     #INVADERS_TOTAL
+        bne     @redraw_loop
+.endif
         rts

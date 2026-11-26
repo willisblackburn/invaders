@@ -105,6 +105,13 @@ key_debounce:           .res 2      ; Input debounce timers
 current_level:          .res 2      ; 16-bit 1-based level number (1..65535)
 level_intro_timer:      .res 1      ; Pre-level "LEVEL {n}" countdown (0..90 frames)
 
+; --- Two-Player Mode & Turn Control State ($F1-$F5) ---
+num_players:            .res 1      ; 1 = 1-player mode, 2 = 2-player mode
+active_player:          .res 1      ; 0 = Player 1, 1 = Player 2
+hiscore_player_idx:     .res 1      ; Player index (0..1) during post-game high-score check
+turn_banner_mode:       .res 1      ; 0 = level intro, 1 = 2P mid-wave turn resume
+player_level_started:   .res 1      ; 0 = player has not yet played current level, 1 = in-progress
+
 ; ==============================================================================
 ; Shared BSS Allocations
 ; ==============================================================================
@@ -136,8 +143,44 @@ str_lives:              .res 16
 ; Formatted Mystery UFO popup buffer (" 50\0", "100\0", "150\0", "300\0", or "   \0")
 str_ufo_popup:          .res 4
 
-; Formatted pre-level intro banner buffer ("LEVEL 1\0" .. "LEVEL 65535\0")
-str_level_banner:       .res 14
+; Formatted pre-level / turn intro banner buffer ("PLAYER 1 - LEVEL 65535\0")
+str_level_banner:       .res 24
+
+; Dual-player score mirror (always reflects each player's current score for HUD)
+p1_score:               .res 2
+p2_score:               .res 2
+
+; Inactive-player state snapshot (swapped in-place on 2-player turn switches)
+; Order of scalar bytes MUST match swap_zp_addrs in src/game.s.
+p_saved_scalars:
+p_saved_current_wave:       .res 1
+p_saved_current_level:      .res 2
+p_saved_player_lives:       .res 1
+p_saved_player_score:       .res 2
+p_saved_bonus_life_awarded: .res 1
+p_saved_level_started:      .res 1
+p_saved_invaders_alive_cnt: .res 1
+p_saved_invader_cursor:     .res 1
+p_saved_invader_dir:        .res 1
+p_saved_invader_edge_hit:   .res 1
+p_saved_invader_origin_x:   .res 2
+p_saved_invader_origin_y:   .res 2
+p_saved_invader_anim_frame: .res 1
+p_saved_invader_min_x:      .res 2
+p_saved_invader_max_x:      .res 2
+p_saved_invader_drop_req:   .res 1
+p_saved_invader_step_timer: .res 1
+p_saved_march_tempo:        .res 1
+p_saved_march_idx:          .res 1
+
+; Contiguous 220-byte saved invader formation arrays (matches invader_alive_grid..invader_pos_y)
+p_saved_invader_alive_grid: .res 55
+p_saved_invader_pos_x:      .res 55
+p_saved_invader_pos_x_hi:   .res 55
+p_saved_invader_pos_y:      .res 55
+
+; Compact 4-bunker destructible shield snapshot (16 rows x 4 bunkers x 6 bytes = 384 bytes)
+p_saved_shield_bunkers:     .res 384
 
 ; 4-Sprite (16x16) Particle-Burst Explosion State (UFO & Player Tank)
 exp_active:             .res 1      ; 0=inactive, 1=UFO burst, 2=Tank burst

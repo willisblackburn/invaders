@@ -10,10 +10,10 @@ VCSS_MASTER_LEFT    = VCSS_BASE + $00   ; Master left volume (0-71 DUF4.3+8 (+1)
 VCSS_MASTER_RIGHT   = VCSS_BASE + $01   ; Master right volume (0-71 DUF4.3+8 (+1), 63 = unity)
 VCSS_INT_ENABLE     = VCSS_BASE + $02   ; Oscillator phase interrupt enable
 VCSS_INT_STATUS     = VCSS_BASE + $03   ; Interrupt status flags
-VCSS_MOD_CTRL1      = VCSS_BASE + $04   ; Software CV 1 (Mod source 10)
-VCSS_MOD_CTRL2      = VCSS_BASE + $05   ; Software CV 2 (Mod source 11)
-VCSS_MOD_CTRL3      = VCSS_BASE + $06   ; Software CV 3 (Mod source 12)
-VCSS_MOD_CTRL4      = VCSS_BASE + $07   ; Software CV 4 (Mod source 13)
+VCSS_MOD_CTRL1      = VCSS_BASE + $04   ; Software CV 1 (Mod source 12)
+VCSS_MOD_CTRL2      = VCSS_BASE + $05   ; Software CV 2 (Mod source 13)
+VCSS_MOD_CTRL3      = VCSS_BASE + $06   ; Software CV 3 (Mod source 14)
+VCSS_MOD_CTRL4      = VCSS_BASE + $07   ; Software CV 4 (Mod source 15)
 VCSS_LFO1_WAVE      = VCSS_BASE + $08   ; 0=Sine, 1=Tri, 2=Saw, 3=Square
 VCSS_LFO1_RATE_LO   = VCSS_BASE + $09   ; LFO 1 rate low byte
 VCSS_LFO1_RATE_HI   = VCSS_BASE + $0A   ; LFO 1 rate high byte
@@ -33,6 +33,9 @@ V_LEFT_LVL          = 4         ; Left channel mix level (0-71 DUF4.3+8 (+1), 63
 V_RIGHT_LVL         = 5         ; Right channel mix level (0-71 DUF4.3+8 (+1), 63 = unity)
 V_LEFT_LEVEL        = V_LEFT_LVL
 V_RIGHT_LEVEL       = V_RIGHT_LVL
+V_MOD               = 7         ; Per-voice signed modulation controller (-128..+127, Mod source 11)
+
+V_VEL_LEGATO        = $80       ; Bit 7 of V_VELOCITY: commit staged pitch without restarting envelopes
 
 ; --- Timbre Registers ($C080 + M * 32, M = 0..3) ---
 VCSS_TIMBRE_BASE    = VCSS_BASE + $80
@@ -77,7 +80,10 @@ VCSS_MIXER_MAX      = 71        ; 2.0X (+6 dB) ceiling on master and voice mixer
 VCSS_DRIVE_MAX      = 95        ; 16.0X (+24 dB) ceiling on filter drive
 
 T_SUSTAIN_AUTO_REL  = $80       ; Auto-release on T_OSC1_SUSTAIN / T_OSC2_SUSTAIN
-T_LEVEL_ONE_SHOT    = $80       ; One-shot mode on T_OSC1_LEVEL / T_OSC2_LEVEL
+T_LEVEL_SYNC        = $00       ; Sync playback mode (bits 7:6 = 00) on T_OSC1_LEVEL / T_OSC2_LEVEL
+T_LEVEL_ONE_SHOT    = $40       ; One-shot playback mode (bits 7:6 = 01) on T_OSC1_LEVEL / T_OSC2_LEVEL
+T_LEVEL_RANDOM      = $80       ; Random phase mode (bits 7:6 = 10) on T_OSC1_LEVEL / T_OSC2_LEVEL
+T_LEVEL_FREE_RUN    = $C0       ; Free-run playback mode (bits 7:6 = 11) on T_OSC1_LEVEL / T_OSC2_LEVEL
 EG2_DST_NOISE       = $10       ; Direct EG2 -> Noise Level modulation bit in T_EG2_DEST_MASK
 
 ; --- Waveform & Filter Constants ---
@@ -96,37 +102,40 @@ FILTER_STAGE1       = $00
 FILTER_STAGE2       = $40
 FILTER_ENABLE       = $80
 
-; --- Modulation Matrix Route Constants ---
-MOD_SRC_CONST       = 0
+; --- Modulation Matrix Route Constants (Q2.15 Potentiometer Model) ---
+MOD_SRC_NONE        = 0
 MOD_SRC_PITCH       = 1
 MOD_SRC_VELOCITY    = 2
-MOD_SRC_EG1         = 3
-MOD_SRC_EG2         = 4
-MOD_SRC_LFO1        = 5
-MOD_SRC_LFO2        = 6
-MOD_SRC_OSC2        = 7
-MOD_SRC_NOISE       = 8
-MOD_SRC_RING        = 9
-MOD_SRC_MOD_CTRL1   = 10
-MOD_SRC_MOD_CTRL2   = 11
-MOD_SRC_MOD_CTRL3   = 12
-MOD_SRC_MOD_CTRL4   = 13
+MOD_SRC_VEL_INV     = 3
+MOD_SRC_RANDOM      = 4
+MOD_SRC_EG1         = 5
+MOD_SRC_EG2         = 6
+MOD_SRC_LFO1        = 7
+MOD_SRC_LFO2        = 8
+MOD_SRC_OSC2        = 9
+MOD_SRC_NOISE       = 10
+MOD_SRC_VOICE_MOD   = 11
+MOD_SRC_MOD_CTRL1   = 12
+MOD_SRC_MOD_CTRL2   = 13
+MOD_SRC_MOD_CTRL3   = 14
+MOD_SRC_MOD_CTRL4   = 15
 
 MOD_DST_NONE        = 0
-MOD_DST_OSC1_LVL    = 1
-MOD_DST_OSC2_LVL    = 2
-MOD_DST_NOISE_LVL   = 3
-MOD_DST_RING_LVL    = 4
-MOD_DST_FM_DEPTH    = 5
-MOD_DST_FB_DEPTH    = 6
-MOD_DST_CUTOFF      = 7
-MOD_DST_RES         = 8
-MOD_DST_DRIVE       = 9
-MOD_DST_MOD_DEPTH2  = 10
-MOD_DST_MOD_DEPTH3  = 11
+MOD_DST_VOICE_LVL   = 1
+MOD_DST_OSC1_LVL    = 2
+MOD_DST_OSC2_LVL    = 3
+MOD_DST_OSC1_SHAPE  = 4
+MOD_DST_OSC2_SHAPE  = 5
+MOD_DST_FM_DEPTH    = 6
+MOD_DST_FB_DEPTH    = 7
+MOD_DST_CUTOFF      = 8
+MOD_DST_RES         = 9
+MOD_DST_DRIVE       = 10
+MOD_DST_MOD_DEPTH2  = 11
 MOD_DST_MOD_DEPTH4  = 12
-MOD_DST_DETUNE1     = 13
-MOD_DST_DETUNE2     = 14
+MOD_DST_PITCH       = 13
+MOD_DST_DETUNE1     = 14
+MOD_DST_DETUNE2     = 15
 
 ; --- Timbre Identifiers ---
 TIMBRE_MUSIC        = 0

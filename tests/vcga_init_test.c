@@ -24,13 +24,14 @@ static void test_vcga_full_register_init(void) {
 
     graphics_init();
 
-    /* 1. Verify all 4 layers have L_HSCROLL=0, L_VSCROLL=0, L_ATTR_OFFSET=0 */
+    /* 1. Verify all 4 layers have L_HSCROLL=0, L_VSCROLL=0, L_ATTR_OFFSET=0, L_SPRITES_BELOW=0 */
     for (layer = 0; layer < 4; ++layer) {
         unsigned int base = (unsigned int)layer * 0x20;
         TEST_ASSERT_EQ(vcga[base + 16], 0); /* L_HSCROLL */
         TEST_ASSERT_EQ(vcga[base + 17], 0); /* L_VSCROLL */
         TEST_ASSERT_EQ(vcga[base + 18], 0); /* L_ATTR_OFFSET lo */
         TEST_ASSERT_EQ(vcga[base + 19], 0); /* L_ATTR_OFFSET hi */
+        TEST_ASSERT_EQ(vcga[base + 20], 0); /* L_SPRITES_BELOW */
     }
 
     /* Spot-check layer modes and color shifts */
@@ -46,7 +47,6 @@ static void test_vcga_full_register_init(void) {
     /* 2. Verify all writable VCGA global registers ($D080-$D08A) */
     TEST_ASSERT_EQ(vcga[0x80], 0x00); /* VCGA_BG_PALETTE */
     TEST_ASSERT_EQ(vcga[0x81], 0x00); /* VCGA_BG_COLOR */
-    TEST_ASSERT_EQ(vcga[0x85], 0x00); /* VCGA_SPRITE_LAYER */
     TEST_ASSERT_EQ(vcga[0x86], 0x7B); /* VCGA_SPRITE_MELD */
     TEST_ASSERT_EQ(vcga[0x87], 0x00); /* VCGA_IRQ_CTRL (disabled) */
     TEST_ASSERT_EQ(vcga[0x88], 0x01); /* VCGA_IRQ_STATUS (W1C bit 0) */

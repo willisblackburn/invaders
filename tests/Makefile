@@ -28,7 +28,8 @@ TESTS = invaders_engine_test \
         m4_adversarial_test \
         m4_stress_test \
         m7_adversarial_test \
-        m7_challenger_2_test
+        m7_challenger_2_test \
+        two_player_test
 
 TEST_BINS = $(addprefix $(BUILD_TESTS_DIR)/, $(TESTS))
 TEST_OBJS = $(addprefix $(BUILD_TESTS_DIR)/, $(addsuffix .o, $(TESTS))) $(BUILD_TESTS_DIR)/test_support.o

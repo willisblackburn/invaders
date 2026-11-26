@@ -42,6 +42,18 @@ str_press_space:
         .asciiz "PRESS SPACE TO PLAY"
 str_spaces_19:
         .asciiz "                   "
+str_mode_1p:
+        .asciiz "[1 PLAYER]   2 PLAYERS "
+str_mode_2p:
+        .asciiz " 1 PLAYER   [2 PLAYERS]"
+str_player_prefix:
+        .byte   "PLAYER "
+str_dash_level:
+        .byte   " - LEVEL "
+str_player1_hdr:
+        .asciiz "PLAYER 1"
+str_player2_hdr:
+        .asciiz "PLAYER 2"
 .ifdef __AC6502__
 str_esc_exit:
         .asciiz "ESC TO RESET SYSTEM"
@@ -76,6 +88,13 @@ title_screen_init:
         sta     key_debounce
         stz     key_debounce+1
 
+        stz     active_player
+        lda     num_players
+        cmp     #2
+        beq     :+
+        lda     #1
+        sta     num_players
+:
         stz     title_blink_timer
         stz     level_intro_timer
         stz     str_level_banner
@@ -86,6 +105,7 @@ title_screen_init:
 
 .ifndef __TEST__
         jsr     graphics_hide_gameplay
+        jsr     hal_flush_keys
 
         ; 1. Clear rows 2..23 on Layer 0 with transparent TILE_SPACE ($20)
         lda     #2
@@ -118,10 +138,10 @@ title_screen_init:
         ldx     #0
         jsr     draw_string_l0
 
-        ; Row 1: player_score (Col 4), high_score (Col 18), 0000 (Col 32)
-        lda     player_score
+        ; Row 1: p1_score (Col 4), high_score (Col 18), p2_score or 0000 (Col 32)
+        lda     p1_score
         sta     tmp1
-        lda     player_score+1
+        lda     p1_score+1
         sta     tmp1+1
         jsr     bin_to_dec_5
         lda     #<dec_buffer
@@ -145,10 +165,25 @@ title_screen_init:
         ldx     #1
         jsr     draw_string_l0
 
+        lda     num_players
+        cmp     #2
+        bne     @title_p2_zeros
+        lda     p2_score
+        sta     tmp1
+        lda     p2_score+1
+        sta     tmp1+1
+        jsr     bin_to_dec_5
+        lda     #<dec_buffer
+        sta     ptr1
+        lda     #>dec_buffer
+        sta     ptr1+1
+        bra     @title_draw_p2
+@title_p2_zeros:
         lda     #<str_zeros
         sta     ptr1
         lda     #>str_zeros
         sta     ptr1+1
+@title_draw_p2:
         lda     #32
         ldx     #1
         jsr     draw_string_l0
@@ -333,6 +368,9 @@ title_screen_init:
         beq     :+
         jmp     @table_row_loop
 :
+        ; Row 18: 1 PLAYER / 2 PLAYERS selector
+        jsr     title_draw_mode_selector
+
         ; Prompts
         ; Row 19: "PRESS SPACE TO PLAY"
         lda     #<str_press_space
@@ -354,9 +392,33 @@ title_screen_init:
 .endif
         rts
 
+; Draw the 1 PLAYER / 2 PLAYERS selector centered on Row 18
+title_draw_mode_selector:
+.ifndef __TEST__
+        lda     num_players
+        cmp     #2
+        beq     @draw_2p
+        lda     #<str_mode_1p
+        sta     ptr1
+        lda     #>str_mode_1p
+        sta     ptr1+1
+        bra     @draw_sel
+@draw_2p:
+        lda     #<str_mode_2p
+        sta     ptr1
+        lda     #>str_mode_2p
+        sta     ptr1+1
+@draw_sel:
+        lda     #8
+        ldx     #18
+        jsr     draw_string_l0
+.endif
+        rts
+
 ; ==============================================================================
 ; title_screen_update
-; Update prompt blinking, poll Space (start game) and ESC (reload BASIC).
+; Update prompt blinking, poll mode selection ('1'/'2' or Left/Right),
+; Space/Enter/Fire (start game), and ESC (reload BASIC).
 ; ==============================================================================
 title_screen_update:
 .ifndef __TEST__
@@ -380,28 +442,60 @@ title_screen_update:
         jsr     draw_string_l0
 .endif
 
+        ; Check direct '1' / '2' keystrokes via HAL FIFO
+        jsr     hal_get_key
+        beq     @poll_input
+        cmp     #'1'
+        bne     @check_key_2
+        lda     #1
+        sta     num_players
+        jsr     title_draw_mode_selector
+        bra     @poll_input
+@check_key_2:
+        cmp     #'2'
+        bne     @poll_input
+        lda     #2
+        sta     num_players
+        jsr     title_draw_mode_selector
+
+@poll_input:
         ; Poll Input via Platform HAL
         jsr     hal_read_input
         pha
 
-        ; 1. Check Space / Fire
-        and     #INPUT_FIRE
-        beq     @check_esc
+        ; 1. Check Space / Fire / Enter
+        and     #(INPUT_FIRE | INPUT_ENTER)
+        beq     @check_debounced
 
-        ; Space pressed: start active game
+        ; Start active game
         pla
         jsr     game_start_playing
         rts
 
-@check_esc:
-        ; Check debounce timer before processing ESC
+@check_debounced:
+        ; Check debounce timer before processing Left/Right toggle or ESC
         lda     key_debounce
         beq     :+
         dec     key_debounce
         pla
         rts
 :
-        ; 2. Check ESC
+        ; 2. Check Left / Right to toggle 1P / 2P mode
+        pla
+        pha
+        and     #(INPUT_LEFT | INPUT_RIGHT)
+        beq     @check_esc
+        lda     num_players
+        eor     #3                      ; Toggle 1 <-> 2
+        sta     num_players
+        lda     #15
+        sta     key_debounce
+        jsr     title_draw_mode_selector
+        pla
+        rts
+
+@check_esc:
+        ; 3. Check ESC
         pla
         and     #INPUT_ESC
         beq     @no_key
@@ -449,6 +543,28 @@ initials_screen_init:
         lda     #5
         ldx     #22
         jsr     clear_l0_rows
+
+        ; In 2-player mode, display "PLAYER 1" or "PLAYER 2" on Row 6
+        lda     num_players
+        cmp     #2
+        bne     @initials_no_player_hdr
+        lda     active_player
+        bne     @initials_p2_hdr
+        lda     #<str_player1_hdr
+        sta     ptr1
+        lda     #>str_player1_hdr
+        sta     ptr1+1
+        bra     @initials_draw_hdr
+@initials_p2_hdr:
+        lda     #<str_player2_hdr
+        sta     ptr1
+        lda     #>str_player2_hdr
+        sta     ptr1+1
+@initials_draw_hdr:
+        lda     #16
+        ldx     #6
+        jsr     draw_string_l0
+@initials_no_player_hdr:
 
         ; Row 7: "GREAT SCORE: XXXXX"
         lda     #<str_great_score
@@ -762,9 +878,7 @@ initials_screen_update:
         lda     hiscore_rank
         jsr     highscore_insert
         jsr     highscore_save
-        stz     game_state
-        jsr     title_screen_init
-        rts
+        jmp     game_hiscore_continue
 
 ; ==============================================================================
 ; game_over_init & game_over_update
@@ -845,6 +959,39 @@ hud_redraw_gameplay:
 
         jsr     hud_update_score
 
+        lda     num_players
+        cmp     #2
+        bne     @hud_1p_zeros
+
+        ; In 2-player mode, ensure both SCORE<1> and SCORE<2> are drawn
+        lda     p1_score
+        sta     tmp1
+        lda     p1_score+1
+        sta     tmp1+1
+        jsr     bin_to_dec_5
+        lda     #<dec_buffer
+        sta     ptr1
+        lda     #>dec_buffer
+        sta     ptr1+1
+        lda     #4
+        ldx     #1
+        jsr     draw_string_l0
+
+        lda     p2_score
+        sta     tmp1
+        lda     p2_score+1
+        sta     tmp1+1
+        jsr     bin_to_dec_5
+        lda     #<dec_buffer
+        sta     ptr1
+        lda     #>dec_buffer
+        sta     ptr1+1
+        lda     #32
+        ldx     #1
+        jsr     draw_string_l0
+        bra     @hud_lives
+
+@hud_1p_zeros:
         lda     #<str_zeros
         sta     ptr1
         lda     #>str_zeros
@@ -853,14 +1000,18 @@ hud_redraw_gameplay:
         ldx     #1
         jsr     draw_string_l0
 
+@hud_lives:
         jsr     hud_update_lives
         rts
 
 ; ==============================================================================
 ; hud_update_score
-; Updates high_score if player_score exceeds it, and renders both on Layer 0 Row 1
+; Syncs player_score into p1_score/p2_score, updates high_score if exceeded,
+; and renders active player score and high_score on Layer 0 Row 1.
 ; ==============================================================================
 hud_update_score:
+        jsr     game_sync_active_score
+
         ; Check if player_score > high_score
         lda     player_score+1
         cmp     high_score+1
@@ -886,7 +1037,13 @@ hud_update_score:
         sta     ptr1
         lda     #>dec_buffer
         sta     ptr1+1
+        lda     active_player
+        bne     @score_col_p2
         lda     #4
+        bra     @draw_active_score
+@score_col_p2:
+        lda     #32
+@draw_active_score:
         ldx     #1
         jsr     draw_string_l0
 
@@ -959,10 +1116,18 @@ hud_update_lives:
 
 ; ==============================================================================
 ; level_banner_show
-; Formats "LEVEL {n}" from 16-bit current_level into str_level_banner and
-; draws it horizontally centered on Row 12 in front of playfield sprites.
+; Formats pre-level / turn banner into str_level_banner and draws it centered
+; on Row 12 in front of playfield sprites:
+;   - 1-player mode: "LEVEL {n}"
+;   - 2-player new level (turn_banner_mode == 0): "PLAYER {p} - LEVEL {n}"
+;   - 2-player turn resume (turn_banner_mode == 1): "PLAYER {p}"
 ; ==============================================================================
 level_banner_show:
+        lda     num_players
+        cmp     #2
+        beq     @banner_2p
+
+        ; 1-player mode: "LEVEL " + digits
         ldx     #0
 @prefix_loop:
         lda     str_level_prefix, x
@@ -970,7 +1135,48 @@ level_banner_show:
         inx
         cpx     #6
         bne     @prefix_loop
+        ldy     #6
+        bra     @append_level_digits
 
+@banner_2p:
+        ; Copy "PLAYER " (7 bytes)
+        ldx     #0
+@p_prefix_loop:
+        lda     str_player_prefix, x
+        sta     str_level_banner, x
+        inx
+        cpx     #7
+        bne     @p_prefix_loop
+
+        ; Append '1' or '2'
+        lda     active_player
+        clc
+        adc     #'1'
+        sta     str_level_banner + 7
+
+        ; Mid-wave turn resume: "PLAYER {p}" only
+        lda     turn_banner_mode
+        beq     @banner_2p_level
+        ldy     #8
+        lda     #0
+        sta     str_level_banner, y
+        bra     @banner_draw
+
+@banner_2p_level:
+        ; Append " - LEVEL " (9 bytes) at offset 8..16
+        ldx     #0
+        ldy     #8
+@dash_level_loop:
+        lda     str_dash_level, x
+        sta     str_level_banner, y
+        inx
+        iny
+        cpx     #9
+        bne     @dash_level_loop
+        ; Y = 17, fall through to append level digits
+
+@append_level_digits:
+        phy                             ; Save destination offset in str_level_banner
         lda     current_level
         sta     tmp1
         lda     current_level+1
@@ -989,7 +1195,7 @@ level_banner_show:
         bra     @skip_zeros
 
 @copy_digits:
-        ldy     #6
+        ply                             ; Restore destination offset in str_level_banner
 @digit_copy:
         lda     dec_buffer, x
         sta     str_level_banner, y
@@ -998,8 +1204,9 @@ level_banner_show:
         cpx     #5
         bne     @digit_copy
         lda     #0
-        sta     str_level_banner, y     ; Null-terminate; Y = string length (7..11)
+        sta     str_level_banner, y     ; Null-terminate; Y = string length
 
+@banner_draw:
 .ifndef __TEST__
         phy                             ; Save string length across clear_l0_rows
         lda     #LEVEL_BANNER_ROW

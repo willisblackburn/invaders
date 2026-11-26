@@ -76,6 +76,7 @@ L_COLOR_SHIFT       = 15        ; 8-bit color shift
 L_HSCROLL           = 16        ; 8-bit horizontal pixel scroll (0-63)
 L_VSCROLL           = 17        ; 8-bit vertical sub-tile scroll (0-7)
 L_ATTR_OFFSET       = 18        ; 16-bit VRAM attribute offset (bits 2:0 ignored)
+L_SPRITES_BELOW     = 20        ; 8-bit count of lowest-priority sprites slotted below this layer
 
 ; Layer Modes
 LAYER_MODE_OFF      = 0
@@ -101,7 +102,6 @@ STRETCH_H_4X        = (2 << 2)
 VCGA_BG_PALETTE     = VCGA_BASE + $80   ; Background palette (0-3)
 VCGA_BG_COLOR       = VCGA_BASE + $81   ; Background color index (0-255)
 VCGA_FRAME_CNT      = VCGA_BASE + $82   ; 24-bit hardware frame counter (LE, $82-$84)
-VCGA_SPRITE_LAYER   = VCGA_BASE + $85   ; Sprite group layer depth slotting
 VCGA_SPRITE_MELD    = VCGA_BASE + $86   ; 8-bit bitmask enabling 2x2 sprite melding
 VCGA_IRQ_CTRL       = VCGA_BASE + $87   ; Bit 0: scanline IRQ enable
 VCGA_IRQ_STATUS     = VCGA_BASE + $88   ; Bit 0: scanline IRQ status (write 1 to clear)

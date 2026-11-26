@@ -231,6 +231,14 @@ extern unsigned int current_level;
 #pragma zpsym ("current_level")
 extern unsigned char level_intro_timer;
 #pragma zpsym ("level_intro_timer")
+extern unsigned char num_players;
+#pragma zpsym ("num_players")
+extern unsigned char active_player;
+#pragma zpsym ("active_player")
+extern unsigned char hiscore_player_idx;
+#pragma zpsym ("hiscore_player_idx")
+extern unsigned char turn_banner_mode;
+#pragma zpsym ("turn_banner_mode")
 
 /* --- BSS Buffers --- */
 extern char player_initials[4];
@@ -243,7 +251,9 @@ extern unsigned char invader_pos_y[55];
 extern unsigned char crater_masks[32];
 extern unsigned char str_lives[];
 extern char str_ufo_popup[4];
-extern char str_level_banner[14];
+extern char str_level_banner[24];
+extern unsigned int p1_score;
+extern unsigned int p2_score;
 extern unsigned char exp_active;
 extern unsigned char exp_x_lo[4];
 extern signed char exp_x_hi[4];
@@ -327,8 +337,13 @@ void explosions_update(void);
 void title_screen_init(void);
 void title_screen_update(void);
 void hud_update_lives(void);
+void hud_update_score(void);
 void level_banner_show(void);
 void level_banner_clear(void);
+void initials_screen_init(void);
+void initials_screen_update(void);
+void game_hiscore_continue(void);
+unsigned char hal_read_input(void);
 
 /* Test Harness & Mock Helpers */
 void install_os_stubs(void);
